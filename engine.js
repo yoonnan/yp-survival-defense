@@ -1,4 +1,5 @@
 const W=1536,H=960
+const dashTicks=100,dashDistance=144
 const blastRadius=114
 function halfMelee(i,boss=false){return (i?34:23)+(boss?10:0)}
 function landing(p,tx,ty){
@@ -116,7 +117,7 @@ if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
 if(s.p.length>=4)return
 let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
-s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
+s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,dashCD:0,dashSeq:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
 }
 function hurtPlayer(p,amount){
@@ -173,11 +174,28 @@ m.tx=target.x;m.ty=target.y;m.flash=3
 }
 s.magic=s.magic.filter(m=>{if(m.flash)m.flash--;return --m.t>0})
 }
+function walkable(x,y){
+return Math.hypot(x-X,y-Y)>47&&!map.blocked.some(b=>dist(b,{x,y})<32)
+}
+function dash(p,a){
+if(p.dashCD||!Number.isFinite(a))return
+let x=p.x,y=p.y,dx=Math.cos(a),dy=Math.sin(a)
+for(let d=1;d<=dashDistance;d++){
+ let nx=x+dx*d,ny=y+dy*d
+ if(nx<14||nx>W-14||ny<18||ny>H-16||!walkable(nx,ny))break
+ p.x=nx;p.y=ny
+}
+if(p.x===x&&p.y===y)return
+p.dashCD=dashTicks
+p.dashSeq++
+p.trail={x,y,tx:p.x,ty:p.y,t:6}
+}
 function input(id,m){
 let p=s.p.find(p=>p.id===id);if(!p)return
 if(m.k==='move'){p.u=m;return}
 if(s.phase==='wait'&&p===s.p[0]&&m.k==='ready')return prep()
 if(!['prep','fight'].includes(s.phase)||!p.hp)return
+if(m.k==='dash')return dash(p,m.a)
 if(m.k==='signal'){
 let {kind,x,y}=m
 if(!['danger','ready','voice'].includes(kind)||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>W||y<0||y>H)return
@@ -308,6 +326,7 @@ let scale=Math.max(1,Math.hypot(dx,dy),28)
 dx/=scale;dy/=scale
 }
 if(Math.hypot(p.x-X,p.y-Y)<62&&(p.x-X)*dx+(p.y-Y)*dy<0){dx=Y-p.y;dy=p.x-X}
+if(dodge&&!s.guardian&&(dx||dy))dash(p,Math.atan2(dy,dx))
 p.u={dx,dy,a:angle,f:fire,tx:target?.x,ty:target?.y}
 }
 function fly(z){
@@ -362,7 +381,11 @@ for(let p of s.p)if(p.levelFlash)p.levelFlash--
 s.events=s.events.filter(f=>--f.life>0)
 if(s.phase==='prep')setDifficulty()
 if(!s.p.length||!['prep','fight'].includes(s.phase))return
-for(let p of s.p)if(p.bot&&p.hp)think(p)
+for(let p of s.p){
+ if(p.dashCD>0)p.dashCD--
+ if(p.trail&&--p.trail.t<=0)delete p.trail
+ if(p.bot&&p.hp)think(p)
+}
 s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
@@ -381,7 +404,7 @@ let {dx,dy,a,f}=p.u
 if(![dx,dy,a].every(Number.isFinite))continue
 let n=Math.max(1,Math.hypot(dx,dy));if(p.chill>0){p.chill--;n*=1.6}
 let x=Math.max(14,Math.min(W-14,p.x+dx/n*8)),y=Math.max(18,Math.min(H-16,p.y+dy/n*8))
-if(!map.blocked.some(b=>dist(b,{x,y})<32)&&Math.hypot(x-X,y-Y)>47){p.x=x;p.y=y}
+if(walkable(x,y)){p.x=x;p.y=y}
 p.a=a
 if(p.thrust){
 let v=p.thrust

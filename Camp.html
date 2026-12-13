@@ -66,7 +66,7 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 <div hidden id="netNotice" style="position:absolute;top:30%;left:50%;transform:translateX(-50%);background:#182238ef;border:2px solid #ffca69;padding:14px;color:#ffe27a;z-index:11"></div><div id="pingMenu" hidden><button id="dangerPing" onclick="signal('danger')"></button><button id="readyPing" onclick="signal('ready')"></button><button id="voicePing" style="background:#866123" onclick="signal('voice')">♪ 강동호!</button><button id="cancelPing" onclick="closePing()"></button></div>
 <dialog id="sale"><h2 id="saleName"></h2><p id="salePrice"></p><button id="saleYes" onclick="finishSale(true)"></button><button id="saleNo" onclick="finishSale(false)"></button></dialog>
 <div id="speedPanel" hidden role="group" aria-label="Game controls"><div id="rates" hidden style="align-items:center;gap:4px"><span id="rateLabel">TEST MODE</span>
-<button id="rate1" title="Z · 1×" aria-keyshortcuts="Z" onclick="setRate(1)">1×</button>
+<button id="rate1" title="V · 1×" aria-keyshortcuts="V" onclick="setRate(1)">1×</button>
 <button id="rate2" title="X · 2×" aria-keyshortcuts="X" onclick="setRate(2)">2×</button>
 <button id="rate3" title="C · 3×" aria-keyshortcuts="C" onclick="setRate(3)">3×</button></div><button id="pauseBtn" onclick="togglePause()" aria-keyshortcuts="P" title="Pause / Resume (P)">Ⅱ Pause</button></div>
 <div id="pauseCover" hidden><strong>PAUSED</strong><button class="go" onclick="togglePause()">▶ Resume　[P]</button></div>
@@ -83,10 +83,11 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V41</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V42</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
+const dashTicks=100,dashDistance=144
 const blastRadius=114
 function halfMelee(i,boss=false){return (i?34:23)+(boss?10:0)}
 function landing(p,tx,ty){
@@ -204,7 +205,7 @@ if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
 if(s.p.length>=4)return
 let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
-s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
+s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,dashCD:0,dashSeq:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
 }
 function hurtPlayer(p,amount){
@@ -261,11 +262,28 @@ m.tx=target.x;m.ty=target.y;m.flash=3
 }
 s.magic=s.magic.filter(m=>{if(m.flash)m.flash--;return --m.t>0})
 }
+function walkable(x,y){
+return Math.hypot(x-X,y-Y)>47&&!map.blocked.some(b=>dist(b,{x,y})<32)
+}
+function dash(p,a){
+if(p.dashCD||!Number.isFinite(a))return
+let x=p.x,y=p.y,dx=Math.cos(a),dy=Math.sin(a)
+for(let d=1;d<=dashDistance;d++){
+ let nx=x+dx*d,ny=y+dy*d
+ if(nx<14||nx>W-14||ny<18||ny>H-16||!walkable(nx,ny))break
+ p.x=nx;p.y=ny
+}
+if(p.x===x&&p.y===y)return
+p.dashCD=dashTicks
+p.dashSeq++
+p.trail={x,y,tx:p.x,ty:p.y,t:6}
+}
 function input(id,m){
 let p=s.p.find(p=>p.id===id);if(!p)return
 if(m.k==='move'){p.u=m;return}
 if(s.phase==='wait'&&p===s.p[0]&&m.k==='ready')return prep()
 if(!['prep','fight'].includes(s.phase)||!p.hp)return
+if(m.k==='dash')return dash(p,m.a)
 if(m.k==='signal'){
 let {kind,x,y}=m
 if(!['danger','ready','voice'].includes(kind)||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>W||y<0||y>H)return
@@ -396,6 +414,7 @@ let scale=Math.max(1,Math.hypot(dx,dy),28)
 dx/=scale;dy/=scale
 }
 if(Math.hypot(p.x-X,p.y-Y)<62&&(p.x-X)*dx+(p.y-Y)*dy<0){dx=Y-p.y;dy=p.x-X}
+if(dodge&&!s.guardian&&(dx||dy))dash(p,Math.atan2(dy,dx))
 p.u={dx,dy,a:angle,f:fire,tx:target?.x,ty:target?.y}
 }
 function fly(z){
@@ -450,7 +469,11 @@ for(let p of s.p)if(p.levelFlash)p.levelFlash--
 s.events=s.events.filter(f=>--f.life>0)
 if(s.phase==='prep')setDifficulty()
 if(!s.p.length||!['prep','fight'].includes(s.phase))return
-for(let p of s.p)if(p.bot&&p.hp)think(p)
+for(let p of s.p){
+ if(p.dashCD>0)p.dashCD--
+ if(p.trail&&--p.trail.t<=0)delete p.trail
+ if(p.bot&&p.hp)think(p)
+}
 s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
@@ -469,7 +492,7 @@ let {dx,dy,a,f}=p.u
 if(![dx,dy,a].every(Number.isFinite))continue
 let n=Math.max(1,Math.hypot(dx,dy));if(p.chill>0){p.chill--;n*=1.6}
 let x=Math.max(14,Math.min(W-14,p.x+dx/n*8)),y=Math.max(18,Math.min(H-16,p.y+dy/n*8))
-if(!map.blocked.some(b=>dist(b,{x,y})<32)&&Math.hypot(x-X,y-Y)>47){p.x=x;p.y=y}
+if(walkable(x,y)){p.x=x;p.y=y}
 p.a=a
 if(p.thrust){
 let v=p.thrust
@@ -839,6 +862,12 @@ let color=roster[p.skin][1],ready=!used&&p.hp&&s.phase==='fight'
 let status=!p.hp?tr('KO','전투 불능'):s.phase==='prep'?tr('In combat','전투 시 사용'):used?(left?(left/20).toFixed(1)+'s':tr('Used','사용 완료')):tr('Ready','사용 가능')
 c.save()
 let floor=xpSteps[p.level-1],next=xpSteps[p.level],max=p.level===10
+let cd=p.dashCD||0,accent=cd||!p.hp?'#849db6':'#69f9ed',top=p.levelFlash?422:444
+rect(12,top,220,35,'#0b1829ed');rect(12,top,3,35,accent)
+rect(21,top+4,24,24,cd?'#43546d':'#137a83')
+label(33,top+22,'Z');label(97,top+21,tr('Dash','대시'),accent)
+label(191,top+21,!p.hp?tr('KO','전투 불능'):cd?(Math.ceil(cd/2)/10).toFixed(1)+'s':tr('Ready','사용 가능'),accent)
+rect(21,top+30,201,3,'#314963');rect(21,top+30,201*(1-cd/dashTicks),3,accent)
 rect(12,481,220,48,'#0b1829ed');rect(12,481,3,48,color)
 label(51,499,'Lv. '+p.level,color)
 label(149,499,max?'MAX':(p.xp-floor)+' / '+(next-floor)+' XP','#dbeafa')
@@ -1138,8 +1167,17 @@ if(e.code==='KeyE'&&!e.repeat){forgeDismiss='';return}
 if(pending>=0||$('#gate').open)return
 if(e.code==='KeyP'&&id==='me'){if(!e.repeat)togglePause();return}
 if(paused)return
-if(speedEnabled()&&(testing?['KeyZ','KeyX','KeyC']:['KeyZ','KeyC']).includes(e.code)){setRate({KeyZ:1,KeyX:2,KeyC:3}[e.code]);return}
+if(speedEnabled()&&(testing?['KeyV','KeyX','KeyC']:['KeyV','KeyC']).includes(e.code)){setRate({KeyV:1,KeyX:2,KeyC:3}[e.code]);return}
 keys[e.code]=1;if(!e.repeat&&/^Key[WASD]$/.test(e.code))pushDirection();if(!id||e.repeat)return
+if(e.code==='KeyZ'){
+e.preventDefault()
+let p=s.p.find(o=>o.id===id)
+if(!p?.hp||p.dashCD||!['prep','fight'].includes(s.phase)||!$('#forgePanel').hidden)return
+let [dx,dy]=direction(),v=token&&visuals.get(id)||p
+let a=dx||dy?Math.atan2(dy,dx):aimed?Math.atan2(my+cy-v.y,mx+cx-v.x):p.a
+send({k:'dash',a})
+return
+}
 if(e.code==='KeyF'){e.preventDefault?.();if(s.phase==='fight')send({k:'skill'});return}
 if(e.code==='KeyR')send({k:'reload'})
 if(/^(Digit|Numpad)[1-7]$/.test(e.code)){
@@ -1934,6 +1972,18 @@ bar(x,y-(b.k==='spike'||b.k==='wall3'?42:31),b.h/(b.k==='wall3'?650:b.lv===3?550
 if(!id)for(let i=0;i<10;i++)actor(X+(i%2?1:-1)*(245+i*16),Y-200+i*44,0,true)
 for(let z of s.z){oval(z.x+6,z.y+16,25,9,'#13233677');monster(z,fraction);if(s.guardian)label(z.x,z.y-42,'✦ · ✦','#ffdf61')}
 drawMagic()
+for(let p of s.p)if(p.trail){
+let {x,y,tx,ty,t}=p.trail
+c.save();c.globalAlpha=t/6
+c.translate(x,y);c.rotate(Math.atan2(ty-y,tx-x))
+let d=Math.hypot(tx-x,ty-y)
+for(let j=-2;j<=2;j++){
+let h=j*6
+poly(j%2?'#a7ffff':'#3df2ff99',Math.abs(j)*d*.16,h,d,h-3,d,h+3)
+}
+for(let j=1;j<5;j++)spark(d*j/5,Math.sin(j*4)*15,j)
+c.restore()
+}
 for(let r of s.rockets)flight(r,fraction)
 for(let b of s.shots){
 if(b.fireWave){let t=1-b.t/6,x=b.x+48*t*Math.cos(b.a),y=b.y+48*t*Math.sin(b.a)
@@ -2053,8 +2103,8 @@ function receivePositions(now){
 for(let key of visuals.keys())if(!s.p.some(p=>p.id===key))visuals.delete(key)
 for(let p of s.p){
 let v=visuals.get(p.id)
-if(!v||v.recall!==p.recall||!p.hp||Math.hypot(v.x-p.x,v.y-p.y)>120){
-visuals.set(p.id,{recall:p.recall,x:p.x,y:p.y,ex:0,ey:0});continue
+if(!v||v.dashSeq!==p.dashSeq||v.recall!==p.recall||!p.hp||Math.hypot(v.x-p.x,v.y-p.y)>120){
+visuals.set(p.id,{dashSeq:p.dashSeq,recall:p.recall,x:p.x,y:p.y,ex:0,ey:0});continue
 }
 if(p.id!==id)continue
 let seq=p.u?.seq||0
