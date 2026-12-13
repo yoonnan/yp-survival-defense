@@ -76,14 +76,14 @@ return [
 {ticks:160+10*n,damage:48+3*n}
 ][i]
 }
-const buildPrices={wood:100,spike:200,tower:2000,tower2:3600}
+const buildPrices={wood:100,spike:200,tower:2000,tower2:3600,wall3:600,tower3:6000}
 function canPlace(state,x,y){
 let [bx,by]=state.map.base
 return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
 }
-function game(code='',open=false,map=maps.camp,testMode=false){
+function game(code='',open=false,map=maps.camp,testMode=false,hard=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
 function hit(z,d,owner){
 if(z.boss&&owner&&z.h>0){
 let p=s.p.find(p=>p.id===owner)
@@ -93,8 +93,8 @@ z.h-=d
 }
 let buildingId=0,signalId=0
 function place(x,y,k,owner=null){
-const modern=k==='tower2'
-s.walls.push({x,y,owner,uid:++buildingId,refund:owner?buildPrices[k]/2:0,k:modern?'tower':k,lv:modern?2:1,seq:0,h:modern?350:200,cd:0,a:0})
+const elite=k==='tower3',modern=k==='tower2'||elite
+s.walls.push({x,y,owner,uid:++buildingId,refund:owner?buildPrices[k]/2:0,k:modern?'tower':k,lv:elite||k==="wall3"?3:modern?2:1,seq:0,h:k==="wall3"?650:elite?550:modern?350:200,cd:0,a:0})
 }
 if(testMode===true)place(X+120,Y-24,'tower2')
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -107,6 +107,7 @@ function setDifficulty(){
  s.party=s.p.length
  s.rules=partyRules[s.party]
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
+ if(hard)s.rules={...s.rules,hp:s.rules.hp*1.35,boss:s.rules.boss*1.35}
  s.waveSize=s.w===30?1:Math.round((6+s.w*2)*s.rules.count/100)
 }
 function prep(){s.magic=[];s.frost=0;setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=p.maxHp;p.shield=p.shieldTicks=0;p.chill=0;p.thrust=null}}
@@ -218,6 +219,7 @@ if(index>=0)p.g+=s.walls.splice(index,1)[0].refund
 return
 }
 let {x,y,k}=m,cost=k==='fix'?100:buildPrices[k]
+if(!hard&&(k==='wall3'||k==='tower3'))return
 if(!Number.isFinite(cost)||p.g<cost)return
 if(k==='fix'){if(s.hp>=500)return;s.hp=Math.min(500,s.hp+100)}
 else{
@@ -255,7 +257,7 @@ let ammo=p.bag[p.gun]
 if(p.gun>=2&&ammo.res<arms[p.gun][2])buy('ammo')
 input(p.id,{k:'reload'})
 if((p.i===1||s.w>10)&&s.hp<=400&&p.g>350)buy('fix')
-let choice=p.g>=3850?'tower2':p.g>=2250&&(a%2||s.w>=29)?'tower':s.w===1||s.w%4===0?(a%2?'spike':'wood'):null
+let choice=hard&&p.g>=6250?'tower3':p.g>=3850?'tower2':p.g>=2250&&(a%2||s.w>=29)?'tower':s.w===1||s.w%4===0?hard&&p.g>=850?'wall3':(a%2?'spike':'wood'):null
 if(choice){
 let tower=choice.startsWith('tower')
 for(let j=0;j<32;j++){
@@ -329,7 +331,7 @@ let x=o.x-q.x,y=o.y-q.y
 if(q.hit.includes(key))return
 if(q.ram?dist(z,o)>q.radius:(x*q.dx+y*q.dy<0||Math.abs(x*q.dy-y*q.dx)>q.radius))return
 q.hit.push(key)
-if(key==='base')s.hp-=q.ram?60:35
+if(key==='base')damageBase(q.ram?60:35)
 else if(o.h!==undefined)o.h-=q.ram?125:70
 else hurtPlayer(o,q.ram?45:30)
 s.shots.push({hit:true,t:4,x:o.x,y:o.y})
@@ -341,6 +343,17 @@ z.beam=null;z.clock=45;z.orbit=Math.atan2((z.y-Y)/196,(z.x-X)/270)
 
 let serial=0,shareCursor=0
 function emit(x,y,gold=0){s.events.push({x,y,gold,num:++serial,life:15})}
+function checkGuardian(){
+ if(hard&&!s.guardianUsed&&s.hp<=150){
+  s.guardianUsed=true
+  s.guardian=160
+ }
+}
+function damageBase(amount){
+ if(s.guardian)return
+ s.hp-=amount
+ checkGuardian()
+}
 function tick(){
 s.signals=s.signals.filter(o=>--o.t>0)
 for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
@@ -447,11 +460,11 @@ s.t=Math.ceil(Math.max(7,24-1.28*s.w))}
 magicTick()
 for(let b of s.walls){
 if(b.k!=='tower'||--b.cd>0)continue
-let target,d=b.lv===2?335:260
+let target,d=b.lv===3?400:b.lv===2?335:260
 for(let z of s.z){let r=dist(b,z);if(z.h>0&&r<d){target=z;d=r}}
 if(target){
-b.cd=b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
-hit(target,b.lv===2?39:24,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
+b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
+hit(target,b.lv===3?65:b.lv===2?39:24,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
 s.z=s.z.filter(z=>{
@@ -479,9 +492,11 @@ s.events.at(-1).boss=!!z.boss
 return false})
 }
 rewards()
+if(s.guardian>0)s.guardian--
+checkGuardian()
 let frozen=s.frost>0&&s.frost--%2===0
 for(let z of s.z){
-if(frozen)continue
+if(frozen||s.guardian)continue
 let k=z.kind||0,stats=types[k],speed=z.boss?3.1:(1.4+Math.min(12,s.w)*.23)*stats[3],wall
 if(k===9&&z.h<z.max/2)speed*=1.65
 if(z.cd>0)z.cd--
@@ -494,7 +509,7 @@ if(++q.age===40){
 for(let p of s.p)if(p.hp&&inKick(z,p)){
 hurtPlayer(p,45);s.shots.push({x:p.x,y:p.y,hit:true,t:5})}
 for(let b of s.walls)if(inKick(z,b))b.h-=100
-if(inKick(z,{x:X,y:Y}))s.hp-=65
+if(inKick(z,{x:X,y:Y}))damageBase(65)
 s.shots.push({x:z.x+Math.cos(q.a)*134,y:z.y+Math.sin(q.a)*134,hit:true,t:5})
 }
 if(q.age>=53){delete z.kick;z.cd=24}
@@ -517,12 +532,12 @@ function strike(o,key,r,dmg){
 if(dist(z,o)>r||q.hit.includes(key))return
 q.hit.push(key)
 if(o.h!==undefined)o.h-=dmg
-else if(key==='base')o.hp=Math.max(0,o.hp-dmg)
+else if(key==='base')damageBase(Math.min(dmg,s.hp))
 else hurtPlayer(o,dmg)
 }
 for(let p of s.p)strike(p,p.id,44,40)
 for(let b of s.walls)strike(b,b.x+','+b.y,49,100)
-strike({x:X,y:Y,get hp(){return s.hp},set hp(v){s.hp=v}},'base',65,65)
+strike({x:X,y:Y},'base',65,65)
 if(q.travel>=q.len){z.path=null;z.clock=78}
 continue
 }
@@ -541,8 +556,8 @@ let factor=speed/dist(z,nearest)
 z.x+=(nearest.x-z.x)*factor;z.y+=(nearest.y-z.y)*factor;continue
 }}
 for(let b of s.walls)if(dist(b,z)<34){
-if(b.k==='spike'){
-hit(z,2,b.owner)
+if(b.k==='spike'||b.k==='wall3'){
+hit(z,b.k==='wall3'?8:2,b.owner)
 if(z.h<=0)emit((b.x+z.x)/2,(b.y+z.y)/2)
 }
 wall=b}
@@ -559,11 +574,11 @@ if(a&&a.age===7){
 let victim=a.base?base:a.id?s.p.find(p=>p.id===a.id):s.walls.find(b=>b.x===a.x&&b.y===a.y)
 let damage=stats[4]
 if(victim&&dist(z,victim)<=reach+20){
-if(a.base)s.hp-=damage
+if(a.base)damageBase(damage)
 else if(a.id){hurtPlayer(victim,damage);if(k===5)victim.chill=42}
 else {
 victim.h-=damage*(k===14?8:k===8?5:2)
-if(victim.k==='spike'&&dist(z,victim)<34)emit((victim.x+z.x)/2,(victim.y+z.y)/2)
+if((victim.k==='spike'||victim.k==='wall3')&&dist(z,victim)<34)emit((victim.x+z.x)/2,(victim.y+z.y)/2)
 }
 if(k===4)z.h=Math.min(z.max,z.h+22)
 s.shots.push({x:victim.x,y:victim.y,hit:true,t:4})

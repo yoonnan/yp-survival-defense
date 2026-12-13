@@ -37,7 +37,7 @@ let q=url.searchParams
 if(url.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');return res.end(html)}
 if(url.pathname==='/join'){
 res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'})
-let mode=q.get('mode'),r
+let mode=q.get('mode'),hard=q.get('hard')==='1',r
 if(mode==='resume'){
 let u=seats.get(req.headers.authorization)
 if(!u||u.r.s.code!==q.get('code'))return res.end(packet({expired:true}))
@@ -45,9 +45,9 @@ return attach(u,res)
 }
 if(mode==='join')r=rooms.get(q.get('code'))
 else if(mode==='random'||mode==='create'){
-if(mode==='random')r=[...rooms.values()].find(r=>r.s.open&&r.s.phase==='wait'&&r.s.p.length<4&&!r.s.p.some(p=>p.away))
+if(mode==='random')r=[...rooms.values()].find(r=>r.s.open&&r.s.hard===hard&&r.s.phase==='wait'&&r.s.p.length<4&&!r.s.p.some(p=>p.away))
 if(!r){let code;do code=String(randomInt(100000,1000000));while(rooms.has(code))
-r=game(code,mode==='random');r.trace=randomUUID().slice(0,8);rooms.set(code,r)}
+r=game(code,mode==='random',undefined,false,hard);r.trace=randomUUID().slice(0,8);rooms.set(code,r)}
 }
 if(!r||r.s.phase!=='wait'||r.s.p.length>=4)return res.end(packet({}))
 r.add(randomUUID(),q.get('name'),Number(q.get('skin')))
