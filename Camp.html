@@ -78,12 +78,12 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 <h2>CHOOSE YOUR SURVIVOR</h2><div id="roster" role="group" aria-label="Survivors"></div></section>
 <section id="actions" style="border-top:0;border-right:0;border-bottom:0;border-radius:0">
 <section id="identity" style="border:0"><img id="preview" alt="Selected survivor"><b id="playerName"></b><small id="abilityDesc" style="display:block;line-height:1.45;padding:3px;color:#c7e8ff"></small></section>
-<div class="soloRow" style="grid-template-columns:1fr 1fr"><button class="go" onclick="join('solo')">Play Solo<small id="soloGold" style="display:block;font-size:12px;letter-spacing:0"></small></button><button id="testStart" onclick="join('test')">Test Mode</button></div>
+<div class="soloRow" style="grid-template-columns:1fr 1fr"><button class="go" onclick="join('solo')">Play Solo<small id="soloGold" style="display:block;font-size:12px;letter-spacing:0"></small></button><button id="testStart" onclick="join('test')">Test Mode<small id="testGold" style="display:block;font-size:12px;letter-spacing:0"></small></button></div>
 <div style="grid-template-columns:1fr"><button style="background:#437c71" onclick="join('bots')">AI Co-op · You + 3 AI</button></div>
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V43</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V44</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -195,7 +195,7 @@ const partyRules=[null,
 function setDifficulty(){
  s.party=s.p.length
  s.rules=partyRules[s.party]
- if(!code&&!open&&!testMode&&s.party===1){
+ if(!code&&!open&&!aiMode&&s.party===1){
   s.rules={...s.rules,soloBonus:true,gold:s.rules.gold*1.2,bonus:360}
  }
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
@@ -787,7 +787,7 @@ $('#modeHint').textContent=value?tr('Enemy HP +35% · Tier III · Guardian ×1',
 }
 function setLanguage(lang){
 ko=lang==='ko'
-$('#soloGold').textContent=tr('Gold +20%','골드 +20%')
+$('#testGold').textContent=$('#soloGold').textContent=tr('Gold +20%','골드 +20%')
 $('#normalBtn').textContent=tr('Normal','노말')
 $('#hardBtn').textContent=tr('Hard','하드')
 $('#wall3').textContent=tr('Barrier III','바리케이드 III')+' · 600G'

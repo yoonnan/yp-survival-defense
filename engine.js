@@ -107,7 +107,7 @@ const partyRules=[null,
 function setDifficulty(){
  s.party=s.p.length
  s.rules=partyRules[s.party]
- if(!code&&!open&&!testMode&&s.party===1){
+ if(!code&&!open&&!aiMode&&s.party===1){
   s.rules={...s.rules,soloBonus:true,gold:s.rules.gold*1.2,bonus:360}
  }
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
