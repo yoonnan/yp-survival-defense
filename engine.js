@@ -70,12 +70,18 @@ return [
 {ticks:160+10*n,damage:48+3*n}
 ][i]
 }
+const buildPrices={wood:100,spike:200,tower:2000,tower2:3600}
+function canPlace(state,x,y){
+let [bx,by]=state.map.base
+return Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
+}
 function game(code='',open=false,map=maps.camp,testMode=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
-function place(x,y,k){
+const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+let buildingId=0,signalId=0
+function place(x,y,k,owner=null){
 const modern=k==='tower2'
-s.walls.push({x,y,k:modern?'tower':k,lv:modern?2:1,seq:0,h:modern?350:200,cd:0,a:0})
+s.walls.push({x,y,owner,uid:++buildingId,refund:owner?buildPrices[k]/2:0,k:modern?'tower':k,lv:modern?2:1,seq:0,h:modern?350:200,cd:0,a:0})
 }
 if(testMode===true)place(X+120,Y-24,'tower2')
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -158,6 +164,15 @@ let p=s.p.find(p=>p.id===id);if(!p)return
 if(m.k==='move'){p.u=m;return}
 if(s.phase==='wait'&&p===s.p[0]&&m.k==='ready')return prep()
 if(!['prep','fight'].includes(s.phase)||!p.hp)return
+if(m.k==='signal'){
+let {kind,x,y}=m
+if(!['danger','ready','voice'].includes(kind)||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>W||y<0||y>H)return
+let cooldown=kind==='voice'?'voiceWait':'pingWait'
+if(p[cooldown]>0)return
+p[cooldown]=kind==='voice'?100:20
+s.signals.push({num:++signalId,kind,x,y,name:p.name,from:p.id,t:55})
+return
+}
 if(m.k==='skill'){cast(p);return}
 let i=m.i
 if(m.k==='equip'&&Number.isInteger(i)&&arms[i]&&i>=0){
@@ -178,12 +193,17 @@ return}
 if(m.k==='reload'&&!p.load&&b.res&&b.mag<w[2])p.load=w[4]
 if(s.phase!=='prep')return
 if(m.k==='ready'){p.ready=!p.ready;return}
-let {x,y,k}=m,cost={wood:100,spike:200,tower:2000,tower2:3600,fix:100}[k]
+if(m.k==='sell'){
+let index=s.walls.findIndex(b=>b.uid===m.uid&&b.owner===id&&b.refund>0)
+if(index>=0)p.g+=s.walls.splice(index,1)[0].refund
+return
+}
+let {x,y,k}=m,cost=k==='fix'?100:buildPrices[k]
 if(!Number.isFinite(cost)||p.g<cost)return
 if(k==='fix'){if(s.hp>=500)return;s.hp=Math.min(500,s.hp+100)}
 else{
-if(!Number.isInteger(x)||!Number.isInteger(y)||x%48!==24||y%48!==24||x<48||x>W-48||y<48||y>H-48||Math.hypot(x-X,y-Y)<65||[...s.walls,...map.blocked].some(b=>b.x===x&&b.y===y))return
-place(x,y,k)
+if(!canPlace(s,x,y))return
+place(x,y,k,id)
 }
 p.g-=cost
 }
@@ -303,6 +323,8 @@ z.beam=null;z.clock=45;z.orbit=Math.atan2((z.y-Y)/196,(z.x-X)/270)
 let serial=0,shareCursor=0
 function emit(x,y,gold=0){s.events.push({x,y,gold,num:++serial,life:15})}
 function tick(){
+s.signals=s.signals.filter(o=>--o.t>0)
+for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
 const previousBaseHP=s.hp
 for(let p of s.p)if(p.levelFlash)p.levelFlash--
 s.events=s.events.filter(f=>--f.life>0)
