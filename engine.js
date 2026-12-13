@@ -8,8 +8,14 @@ let span=Math.hypot(tx-p.x,ty-p.y)
 if(span>range){tx=p.x+(tx-p.x)*range/span;ty=p.y+(ty-p.y)*range/span}
 return [tx,ty]
 }
-function traceShot(p,a,enemies,shots){
+const forge={x:528,y:792,r:67}
+function inForge(p){return Math.hypot(p.x-forge.x,p.y-forge.y)<=forge.r}
+function rank(p){return p.bag?.[p.gun]?.plus||0}
+function upgradeCost(n){return 120*(n+1)}
+function power(value,n){return Math.round(value*(10+n)/10)}
+function traceShot(p,a,enemies,shots,hit=(z,d)=>{z.h-=d}){
 let i=p.gun,[,,,,,,dmg,range]=arms[i],dist=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y)
+dmg=power(dmg,rank(p))
 let firstPellet,matched=0
 for(let off of i===3?[-.24,-.12,0,.12,.24]:[0]){
 let angle=a+off,cs=Math.cos(angle),sn=Math.sin(angle),d=range,target
@@ -18,20 +24,20 @@ let x=z.x-p.x,y=z.y-p.y,r=x*cs+y*sn
 if(z.h<=0)continue
 
 if(x*x+y*y<=range*range&&r>=-8&&r<=d&&Math.abs(x*sn-y*cs)<(z.boss?33:21)){
-if(i===5)z.h-=dmg
+if(i===5)hit(z,dmg,p.id)
 else{target=z;d=Math.max(0,r)}
 }}
 if(target){
-target.h-=dmg
+hit(target,dmg,p.id)
 if(i===3){
 firstPellet??=target
 if(target===firstPellet&&++matched===5){
 let bonus=Math.round(100*Math.min(1,Math.max(0,(140-dist(p,target))/50)))
-target.h-=bonus
+hit(target,power(bonus,rank(p)),p.id)
 }
 }
 }
-shots.push({x:p.x,y:p.y,a:angle,d,t:3,i})
+shots.push({x:p.x,y:p.y,a:angle,d,t:3,i,glow:rank(p)>=7})
 }
 }
 const arms=[
@@ -49,9 +55,9 @@ const types=[
 ['Leech',8,1.1,1.1,14,20],['Frost',9,1.12,.92,12,22],
 ['Spitter',11,.95,.94,12,34],['Shade',13,.87,1.44,9,12],
 ['Crusher',15,1.75,.86,20,24],['Berserker',17,1.4,1.08,16,16],
-['Ravager',10,1,1,28,22],['Goliath',20,1,1,35,20],['UFO',30,1,1,0,0]]
+['Ravager',10,1,1,28,22],['Goliath',20,1,1,35,20],['UFO',30,1,1,0,0],['Burrower',5,1.05,1.08,12,21],['Demolisher',15,1.5,1.16,18,18]]
 // Common, uncommon, special, elite, boss. Round to nearest whole gold.
-const bounty=[1,1.2,1.2,1.5,1.5,1.5,1.5,1.5,2,2,10,10]
+const bounty=[1,1.2,1.2,1.5,1.5,1.5,1.5,1.5,2,2,10,10,10,1.5,2]
 const KICK_RANGE=150,KICK_HALF=Math.PI/4
 function inKick(z,o){
 let dx=o.x-z.x,dy=o.y-z.y,r=Math.hypot(dx,dy)
@@ -73,11 +79,18 @@ return [
 const buildPrices={wood:100,spike:200,tower:2000,tower2:3600}
 function canPlace(state,x,y){
 let [bx,by]=state.map.base
-return Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
+return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
 }
 function game(code='',open=false,map=maps.camp,testMode=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+function hit(z,d,owner){
+if(z.boss&&owner&&z.h>0){
+let p=s.p.find(p=>p.id===owner)
+if(p)p.bossDamage=(p.bossDamage||0)+Math.min(z.h,d)
+}
+z.h-=d
+}
 let buildingId=0,signalId=0
 function place(x,y,k,owner=null){
 const modern=k==='tower2'
@@ -139,7 +152,7 @@ if(m.skill===4){
 if(m.t%(m.total/m.strikes)===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
-for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)z.h-=m.damage
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)hit(z,m.damage,m.owner)
 s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true})
 }
 continue
@@ -153,7 +166,7 @@ if(rabbit&&range>38){
 let step=Math.min(11,range-32)
 m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
 }else if(!m.cd){
-target.h-=m.damage;m.cd=rabbit?9:4
+hit(target,m.damage,m.owner);m.cd=rabbit?9:4
 m.tx=target.x;m.ty=target.y;m.flash=3
 }
 }
@@ -185,6 +198,12 @@ p.g-=price;p.bag[i]={mag:cap,res:cap*2}
 if(i!==p.gun){p.gun=i;p.load=0}
 return}
 let b=p.bag[p.gun],w=arms[p.gun]
+if(m.k==='upgrade'){
+let n=rank(p),cost=upgradeCost(n)
+if(m.i!==p.gun||m.from!==n||n>=10||!b||!inForge(p)||p.g<cost||p.thrust)return
+p.g-=cost;b.plus=n+1
+return
+}
 if(m.k==='ammo'&&w[2]&&p.g>=w[3]){
 if((m.i!==undefined&&m.i!==p.gun)||(m.emptyOnly&&(b.mag||b.res)))return
 b.res+=w[2];p.g-=w[3]
@@ -256,7 +275,7 @@ let target,best=Infinity,range=arms[p.gun][7],radius=p.gun<2?120:74
 for(let z of s.z){
 if(z.h<=0)continue
 if(p.i>0&&!z.boss&&dist(p,z)>165+Math.max(0,s.w-10)*70)continue
-let score=dist(p,z)+.5*dist(home,z)+(dist(p,z)>range?200:0)
+let score=(z.kind===14?-120:0)+dist(p,z)+.5*dist(home,z)+(dist(p,z)>range?200:0)
 if(score<best){target=z;best=score}}
 let angle=p.a,fire=false,dodge=false
 if(target){
@@ -334,13 +353,13 @@ for(let p of s.p)if(p.bot&&p.hp)think(p)
 s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
-for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)z.h-=arms[6][6]
+for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)hit(z,r.damage||arms[6][6],r.owner)
 s.shots.push({blast:true,x:r.tx,y:r.ty,t:12})
 s.boom++
 return false
 })
 if(s.phase==='prep'&&(--s.t<=0||s.p.every(p=>p.ready))){
-setDifficulty();s.phase='fight';s.defeated=0;s.left=s.waveSize;s.t=0}
+setDifficulty();s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.left=s.waveSize;s.t=0}
 for(let p of s.p){
 if(p.hp<=0)continue
 let i=p.gun,b=p.bag[i],[,,cap,,delay,cd,dmg,range]=arms[i]
@@ -360,9 +379,15 @@ let cs=Math.cos(p.a),sn=Math.sin(p.a)
 for(let z of s.z){
 let x=z.x-p.x,y=z.y-p.y,along=x*cs+y*sn,side=Math.abs(y*cs-x*sn)
 if(z.h>0&&along>=0&&along<=range&&side<=halfMelee(i,z.boss)){
-z.h-=dmg
+hit(z,power(dmg,rank(p)),p.id)
 s.shots.push({x:z.x,y:z.y,i,t:4,hit:true})
-}}}
+}}
+if(rank(p)>=7){
+let x=p.x+range*cs,y=p.y+range*sn
+s.shots.push({fireWave:true,x,y,a:p.a,t:6})
+let center={x:x+48*cs,y:y+48*sn}
+for(let z of s.z)if(z.h>0&&dist(z,center)<=48)hit(z,Math.round(power(dmg,rank(p))*.6),p.id)
+}}
 if(v.age>=v.duration)p.thrust=null
 }
 if(--p.cd>0||!f||p.load||s.phase!=='fight')continue
@@ -375,13 +400,17 @@ let {tx,ty}=p.u
 if(!Number.isFinite(tx)||!Number.isFinite(ty)){tx=p.x+500*Math.cos(a);ty=p.y+500*Math.sin(a)}
 ;[tx,ty]=landing(p,tx,ty)
 let ticks=10+Math.min(20,Math.round(Math.hypot(tx-p.x,ty-p.y)/25))
-s.rockets.push({x:p.x,y:p.y,tx,ty,age:0,ticks})
+s.rockets.push({owner:p.id,damage:power(dmg,rank(p)),glow:rank(p)>=7,x:p.x,y:p.y,tx,ty,age:0,ticks})
 if(!b.mag&&b.res)p.load=delay
 continue}
-traceShot(p,a,s.z,s.shots)
+traceShot(p,a,s.z,s.shots,hit)
 if(cap&&!b.mag&&b.res)p.load=delay
 }
 if(s.phase!=='fight')return
+s.pits=s.pits.filter(z=>{
+if(--z.dig>0)return true
+s.z.push(z);return false
+})
 if(s.w===30&&s.left){
 let hp=10000*s.rules.boss/100
 s.z.push({x:X+270,y:Y,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
@@ -392,11 +421,27 @@ for(let slot=0;slot<(pair?2:1);slot++){
 let [x,y]=map.gates[pair?(slot?0:1):s.left%map.gates.length],boss=pair||(s.w===10&&s.left===1)
 let pool=types.slice(0,10).filter(t=>t[1]<=s.w)
 let kind=boss?10+slot:(s.left-1)%pool.length
+let count=s.w<15?0:1+Math.floor((s.w-15)/3)
+let siege=count&&((s.waveSize-s.left)%Math.floor(s.waveSize/count)===0)&&(s.waveSize-s.left)<count*Math.floor(s.waveSize/count)
+if(!boss&&siege)kind=14
+else if(!boss&&s.w>=5&&kind!==1&&Math.random()<.095)kind=13
 let baseHP=boss?(kind===11?2800:2400):Math.round((35+s.w*10)*types[kind][2])
 if(aiMode&&!boss)baseHP*=1+.45*Math.min(1,s.w/4)*Math.max(0,Math.min(1,(16-s.w)/6))
 let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
-s.z.push({x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82})
+let enemy={x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82}
+if(kind===13){
+for(let attempt=0;attempt<32;attempt++){
+let theta=Math.random()*2*Math.PI,r=175+Math.random()*225
+let spot={x:X+Math.cos(theta)*r,y:Y+Math.sin(theta)*r}
+if(!inForge(spot)&&![...s.p,...s.walls,...s.pits,...map.blocked].some(b=>dist(spot,b)<68)){
+Object.assign(enemy,spot);break
+}}
+enemy.dig=32;s.pits.push(enemy)
+}else{
+s.z.push(enemy)
+if(kind===14)s.signals.push({num:++signalId,kind:'danger',siege:true,x:enemy.x,y:enemy.y,t:70})
+}
 s.left--}
 s.t=Math.ceil(Math.max(7,24-1.28*s.w))}
 magicTick()
@@ -406,7 +451,7 @@ let target,d=b.lv===2?335:260
 for(let z of s.z){let r=dist(b,z);if(z.h>0&&r<d){target=z;d=r}}
 if(target){
 b.cd=b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
-target.h-=b.lv===2?39:24;s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
+hit(target,b.lv===2?39:24,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
 s.z=s.z.filter(z=>{
@@ -489,9 +534,15 @@ delete z.atk;z.path={x:z.x,y:z.y,dx,dy,len,warn:30,travel:0,hit:[]}
 continue
 }}
 
+if(k===14&&s.walls.length&&!z.atk){
+let nearest=s.walls.filter(b=>b.h>0).sort((a,b)=>dist(z,a)-dist(z,b))[0]
+if(nearest&&dist(z,nearest)>=34){
+let factor=speed/dist(z,nearest)
+z.x+=(nearest.x-z.x)*factor;z.y+=(nearest.y-z.y)*factor;continue
+}}
 for(let b of s.walls)if(dist(b,z)<34){
 if(b.k==='spike'){
-z.h-=2
+hit(z,2,b.owner)
 if(z.h<=0)emit((b.x+z.x)/2,(b.y+z.y)/2)
 }
 wall=b}
@@ -511,7 +562,7 @@ if(victim&&dist(z,victim)<=reach+20){
 if(a.base)s.hp-=damage
 else if(a.id){hurtPlayer(victim,damage);if(k===5)victim.chill=42}
 else {
-victim.h-=damage*(k===8?5:2)
+victim.h-=damage*(k===14?8:k===8?5:2)
 if(victim.k==='spike'&&dist(z,victim)<34)emit((victim.x+z.x)/2,(victim.y+z.y)/2)
 }
 if(k===4)z.h=Math.min(z.max,z.h+22)
@@ -524,7 +575,7 @@ s.walls=s.walls.filter(b=>b.h>0)
 for(let p of s.p)if(p.shieldTicks>0&&--p.shieldTicks===0)p.shield=0
 if(s.hp<previousBaseHP)s.baseHits++
 if(s.hp<=0||s.p.every(p=>!p.hp))s.phase='lost'
-else if(!s.left&&!s.z.length&&!s.rockets.length){
+else if(!s.left&&!s.z.length&&!s.pits.length&&!s.rockets.length){
 if(s.w===30)s.phase='won'
 else{s.w++;s.p.forEach(p=>p.g+=(s.rules.bonus||300));prep()}}
 }
