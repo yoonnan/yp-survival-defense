@@ -1,36 +1,89 @@
 const http=require('node:http'),game=require('./engine'),html=require('fs').readFileSync(__dirname+'/Camp.html'),{randomUUID,randomInt}=require('crypto')
-const rooms=new Map,users=new Map
+const rooms=new Map(),users=new Map(),seats=new Map(),grace=120000
+function log(event,r,detail={}){
+console.log(JSON.stringify({time:new Date().toISOString(),event,match:r?.trace,wave:r?.s.w,phase:r?.s.phase,...detail}))
+}
+function remove(u){
+const {r,p}=u
+clearTimeout(u.timer);users.delete(u.token);seats.delete(u.key)
+r.s.p=r.s.p.filter(v=>v!==p)
+if(!r.s.p.length)rooms.delete(r.s.code)
+log('seat_released',r,{slot:p.i})
+}
+const packet=obj=>'data: '+JSON.stringify(obj)+'\n\n'
+function attach(u,res){
+const {r,p}=u,old=u.res
+clearTimeout(u.timer);users.delete(u.token)
+u.token=randomUUID();users.set(u.token,u);u.res=res
+if(old)old.end(packet({replaced:true}))
+p.u={};p.away=false
+log(u.since?'resumed':'joined',r,{slot:p.i,gapMs:u.since?Date.now()-u.since:0})
+u.since=0
+res.on('close',()=>{
+if(u.res!==res)return
+users.delete(u.token);u.res=null;u.since=Date.now()
+p.away=true;p.u={};p.ready=false
+log('stream_closed',r,{slot:p.i,bytes:res.socket?.bytesWritten})
+if(['lost','won'].includes(r.s.phase))return remove(u)
+u.timer=setTimeout(()=>remove(u),grace)
+})
+res.write(packet({token:u.token,id:p.id,key:u.key,code:r.s.code}))
+res.write(packet(r.s))
+}
 http.createServer((req,res)=>{
-let u=new URL(req.url,'http://localhost'),q=u.searchParams
-if(u.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
-if(u.pathname==='/join'){
+let url
+try{url=new URL(req.url,'http://localhost')}catch{return res.writeHead(400).end()}
+let q=url.searchParams
+if(url.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');return res.end(html)}
+if(url.pathname==='/join'){
+res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'})
 let mode=q.get('mode'),r
+if(mode==='resume'){
+let u=seats.get(req.headers.authorization)
+if(!u||u.r.s.code!==q.get('code'))return res.end(packet({expired:true}))
+return attach(u,res)
+}
 if(mode==='join')r=rooms.get(q.get('code'))
-else{
-if(mode==='random')r=[...rooms.values()].find(r=>r.s.open&&r.s.phase==='wait')
+else if(mode==='random'||mode==='create'){
+if(mode==='random')r=[...rooms.values()].find(r=>r.s.open&&r.s.phase==='wait'&&r.s.p.length<4&&!r.s.p.some(p=>p.away))
 if(!r){let code;do code=String(randomInt(100000,1000000));while(rooms.has(code))
-r=game(code,mode==='random');rooms.set(code,r)}
+r=game(code,mode==='random');r.trace=randomUUID().slice(0,8);rooms.set(code,r)}
 }
-res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','X-Accel-Buffering':'no'})
-if(!r||r.s.phase!=='wait'||r.s.p.length>=4)return res.end('data: {}\n\n')
-let token=randomUUID(),id=randomUUID()
-r.add(id,q.get('name'),Number(q.get('skin')));users.set(token,{r,id,res})
-res.write('data: '+JSON.stringify({token,id})+'\n\n')
-res.on('close',()=>{users.delete(token);r.s.p=r.s.p.filter(p=>p.id!==id);if(!r.s.p.length)rooms.delete(r.s.code)})
-return
+if(!r||r.s.phase!=='wait'||r.s.p.length>=4)return res.end(packet({}))
+r.add(randomUUID(),q.get('name'),Number(q.get('skin')))
+let u={r,p:r.s.p.at(-1),key:randomUUID()}
+seats.set(u.key,u);return attach(u,res)
 }
-if(req.method==='POST'&&users.has(req.headers.authorization)){
-let {r,id}=users.get(req.headers.authorization),b=''
+if(url.pathname==='/input'&&req.method==='POST'){
+let key=req.headers.authorization,u=users.get(key)
+if(!u)return res.writeHead(401).end()
+let {r,p}=u,b=''
 req.on('data',c=>{if(b.length<1024)b+=c})
-req.on('end',()=>{try{let m=JSON.parse(b);if(m?.k==='move'&&Number.isSafeInteger(m.seq)){
-let player=r.s.p.find(p=>p.id===id)
-if(player&&m.seq>(player.u?.seq||0))r.input(id,m)
-}else if(m)r.input(id,m)}catch{}res.end()});return}
+req.on('end',()=>{
+if(users.get(key)!==u)return res.writeHead(401).end()
+try{
+let m=JSON.parse(b)
+if(m?.k==='move'&&Number.isSafeInteger(m.seq)&&m.seq<=(p.u?.seq||0))return res.end()
+let prev=r.s.signals.at(-1)
+if(m)r.input(p.id,m)
+if(m?.k==='signal'&&prev!==r.s.signals.at(-1)){
+let event=packet({ping:r.s.signals.at(-1)})
+for(let peer of users.values())if(peer.r===r&&peer.res&&!peer.res.destroyed)peer.res.write(event)
+}
+}catch{log('input_error',r,{slot:p.i});return res.writeHead(400).end()}
+res.end()
+});return}
 res.writeHead(404);res.end()
 }).listen(process.env.PORT||8080)
-setInterval(()=>{for(let r of rooms.values())r.tick()
-const packets=new Map()
-for(let {r,res} of users.values())if(!res.writableNeedDrain){
-if(!packets.has(r))packets.set(r,'data: '+JSON.stringify(r.s)+'\n\n')
-res.write(packets.get(r))
-}},50)
+log('server_start')
+process.on('uncaughtExceptionMonitor',err=>console.error('unexpected_exit',err.stack))
+setInterval(()=>{
+let packets=new Map()
+for(let r of rooms.values()){
+if(!r.s.p.some(p=>!p.away))continue
+if(r.s.phase==='wait'&&r.s.p[0]?.away)r.s.p.sort((a,b)=>Number(a.away)-Number(b.away))
+try{r.tick();packets.set(r,packet(r.s))}
+catch(e){log('match_error',r,{error:e.stack});r.s.phase='lost';packets.set(r,packet(r.s))}
+}
+for(let {r,res} of users.values())if(res&&!res.destroyed&&!res.writableNeedDrain&&packets.has(r))res.write(packets.get(r))
+},50)
