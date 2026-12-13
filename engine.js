@@ -107,6 +107,9 @@ const partyRules=[null,
 function setDifficulty(){
  s.party=s.p.length
  s.rules=partyRules[s.party]
+ if(!code&&!open&&!testMode&&s.party===1){
+  s.rules={...s.rules,soloBonus:true,gold:s.rules.gold*1.2,bonus:360}
+ }
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
  if(hard)s.rules={...s.rules,hp:s.rules.hp*1.35,boss:s.rules.boss*1.35}
  s.waveSize=s.w===30?1:Math.round((6+s.w*2)*s.rules.count/100)
