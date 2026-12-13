@@ -62,11 +62,11 @@ const xpSteps=[0,200,400,700,1000,1300,1600,2000,2400,2800]
 function skillStats(i,level=1){
 let n=Math.min(10,Math.max(1,level))-1
 return [
-{damage:90+25*n,radius:150+10*n},
+{ticks:200+20*n,shield:0.30},
 {ticks:100+10*n},
 {heal:60+4*n},
 {ticks:200+10*n,damage:75+8*n},
-{ticks:60,damage:65+7*n},
+{ticks:60,damage:40+5*n,strikes:2+Math.floor(n/2)},
 {ticks:160+10*n,damage:48+3*n}
 ][i]
 }
@@ -90,14 +90,20 @@ function setDifficulty(){
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
  s.waveSize=s.w===30?1:Math.round((6+s.w*2)*s.rules.count/100)
 }
-function prep(){s.magic=[];s.frost=0;setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=100;p.chill=0;p.thrust=null}}
+function prep(){s.magic=[];s.frost=0;setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=p.maxHp;p.shield=p.shieldTicks=0;p.chill=0;p.thrust=null}}
 function add(id,name,skin=0){
 if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
 if(s.p.length>=4)return
 let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
-s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
+s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
+}
+function hurtPlayer(p,amount){
+let absorbed=Math.min(p.shield||0,amount)
+p.shield=(p.shield||0)-absorbed
+if(!p.shield)p.shieldTicks=0
+p.hp=Math.max(0,p.hp-(amount-absorbed))
 }
 function cast(p){
 if(s.phase!=='fight'||!p.hp||p.usedWave===s.w)return
@@ -109,12 +115,11 @@ if(skill===0){
 let a=p.i*Math.PI/2
 p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
 p.recall=s.w;pulse(p)
-s.magic.at(-1).radius=stats.radius
-for(let z of s.z)if(dist(z,{x:X,y:Y})<=stats.radius)z.h-=stats.damage
+p.shield=Math.round(p.maxHp*stats.shield);p.shieldTicks=stats.ticks
 }else if(skill===1)s.frost+=stats.ticks
 else if(skill===2){
 for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+stats.heal);if(ally!==p)pulse(ally)}
-}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,damage:stats.damage,cd:0,a:0})
+}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,strikes:stats.strikes,damage:stats.damage,cd:0,a:0})
 }
 function magicTick(){
 for(let p of s.p)if(p.bot&&p.hp&&p.usedWave!==s.w){
@@ -125,7 +130,7 @@ for(let m of s.magic){
 if(m.fx)continue
 let live=s.z.filter(z=>z.h>0)
 if(m.skill===4){
-if(m.t%5===0){
+if(m.t%(m.total/m.strikes)===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
 for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)z.h-=m.damage
@@ -287,7 +292,7 @@ if(q.ram?dist(z,o)>q.radius:(x*q.dx+y*q.dy<0||Math.abs(x*q.dy-y*q.dx)>q.radius))
 q.hit.push(key)
 if(key==='base')s.hp-=q.ram?60:35
 else if(o.h!==undefined)o.h-=q.ram?125:70
-else o.hp=Math.max(0,o.hp-(q.ram?45:30))
+else hurtPlayer(o,q.ram?45:30)
 s.shots.push({hit:true,t:4,x:o.x,y:o.y})
 }
 s.p.forEach(p=>impact(p,p.id));s.walls.forEach(b=>impact(b,b.x+','+b.y));impact({x:X,y:Y},'base')
@@ -420,7 +425,7 @@ if(z.kick){
 let q=z.kick
 if(++q.age===40){
 for(let p of s.p)if(p.hp&&inKick(z,p)){
-p.hp=Math.max(0,p.hp-45);s.shots.push({x:p.x,y:p.y,hit:true,t:5})}
+hurtPlayer(p,45);s.shots.push({x:p.x,y:p.y,hit:true,t:5})}
 for(let b of s.walls)if(inKick(z,b))b.h-=100
 if(inKick(z,{x:X,y:Y}))s.hp-=65
 s.shots.push({x:z.x+Math.cos(q.a)*134,y:z.y+Math.sin(q.a)*134,hit:true,t:5})
@@ -445,7 +450,8 @@ function strike(o,key,r,dmg){
 if(dist(z,o)>r||q.hit.includes(key))return
 q.hit.push(key)
 if(o.h!==undefined)o.h-=dmg
-else o.hp=Math.max(0,o.hp-dmg)
+else if(key==='base')o.hp=Math.max(0,o.hp-dmg)
+else hurtPlayer(o,dmg)
 }
 for(let p of s.p)strike(p,p.id,44,40)
 for(let b of s.walls)strike(b,b.x+','+b.y,49,100)
@@ -481,7 +487,7 @@ let victim=a.base?base:a.id?s.p.find(p=>p.id===a.id):s.walls.find(b=>b.x===a.x&&
 let damage=stats[4]
 if(victim&&dist(z,victim)<=reach+20){
 if(a.base)s.hp-=damage
-else if(a.id){victim.hp=Math.max(0,victim.hp-damage);if(k===5)victim.chill=42}
+else if(a.id){hurtPlayer(victim,damage);if(k===5)victim.chill=42}
 else {
 victim.h-=damage*(k===8?5:2)
 if(victim.k==='spike'&&dist(z,victim)<34)emit((victim.x+z.x)/2,(victim.y+z.y)/2)
@@ -493,6 +499,7 @@ if(!target&&!a&&d>0){z.x+=(X-z.x)*speed/d;z.y+=(Y-z.y)*speed/d}
 }
 rewards()
 s.walls=s.walls.filter(b=>b.h>0)
+for(let p of s.p)if(p.shieldTicks>0&&--p.shieldTicks===0)p.shield=0
 if(s.hp<previousBaseHP)s.baseHits++
 if(s.hp<=0||s.p.every(p=>!p.hp))s.phase='lost'
 else if(!s.left&&!s.z.length&&!s.rockets.length){
