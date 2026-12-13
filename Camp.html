@@ -72,7 +72,7 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V37</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V38</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -1059,12 +1059,16 @@ equip(i)}
 if(e.code==='Escape'){build='';if(!$('#refill').hidden)closeRefill()}};onkeyup=e=>{keys[e.code]=0;if(/^Key[WASD]$/.test(e.code))pushDirection()};onblur=()=>{keys={};fire=tap=false;pushDirection()}
 let aimed=false
 cv.onmousemove=e=>{aimed=true;mx=e.offsetX*960/cv.clientWidth;my=e.offsetY*576/cv.clientHeight}
-cv.oncontextmenu=e=>e.preventDefault()
+// The ping menu may cover the canvas between right-button down and release.
+cv.parentElement.addEventListener('contextmenu',e=>{
+if(!e.target.closest('input,textarea,[contenteditable="true"]'))e.preventDefault()
+},{capture:true})
 const snap=x=>Math.floor(x/48)*48+24
 cv.onmousedown=e=>{
 if(paused)return
 cv.onmousemove(e)
 if(e.button===2){
+e.preventDefault()
 fire=tap=false
 if(build){build='';return}
 if(!['prep','fight'].includes(s.phase))return
