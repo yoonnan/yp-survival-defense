@@ -586,12 +586,12 @@ options.forEach((btn,i)=>btn.lastChild.nodeValue=tr(roster[i][0],heroNames[i]))
 buttons.forEach((btn,i)=>btn.title='['+(i+1)+'] '+gunName(i))
 preview()
 }
-let skipped=-1
-function closeRefill(){skipped=$('#refill').slot;$('#refill').hidden=true}
+let skipped=-1,refillWeapon=-1
+function closeRefill(){skipped=refillWeapon;$('#refill').hidden=true}
 function refill(quick){
 let p=s.p.find(p=>p.id===id)
 if(!p||paused||pending>=0)return
-let i=quick?$('#refill').slot:p.gun
+let i=quick?refillWeapon:p.gun
 if(i!==p.gun)return
 send({k:'ammo',i,emptyOnly:quick})
 if(quick)$('#refill').hidden=true
@@ -605,7 +605,7 @@ btn.hidden=!active;btn.disabled=!can
 btn.classList.toggle('low',!!empty)
 let amount=tr('+'+cap+' rounds','+'+cap+'발')+' · '+price+'G'
 btn.textContent=tr('BUY AMMO  ','탄약 구매  ')+amount
-panel.slot=i;panel.hidden=!active||!empty||skipped===i||pending>=0||paused
+refillWeapon=i;panel.hidden=!active||!empty||skipped===i||pending>=0||paused
 if(panel.hidden)return
 $('#refillText').textContent=can?tr(gunName(i)+' empty. Buy ammo?',gunName(i)+' 탄약이 없어요. 구매할까요?'):tr('Need '+(price-p.g)+'G more.','탄약 구매에 '+(price-p.g)+'G가 부족해요.')
 $('#refillBuy').disabled=!can
@@ -704,24 +704,24 @@ source?.close()
 source=new EventSource('/join?'+new URLSearchParams({mode,name:playerName(),skin,code:$('#code').value}))
 source.onmessage=e=>{let v=JSON.parse(e.data)
 if(v.token){id=v.id;token=v.token}
-else if(v.p){s=v;stamp=performance.now();$('article').hidden=true}
+else if(v.p){s=v;stamp=performance.now();receivePositions(stamp);$('article').hidden=true}
 else{source.close();$('#msg').textContent=tr('Invalid code or match already in progress.','코드가 잘못되었거나 진행 중인 게임입니다.')}}
 source.onerror=()=>{source.close();alert(tr('Disconnected from the server.','서버 연결이 종료됐어요.'));location.reload()}
 }
-function send(m){if(paused||!id)return;if(token)fetch('/input',{method:'POST',headers:{Authorization:token},body:JSON.stringify(m)});else g.input(id,m)}
+function send(m){if(paused||!id)return;if(token)fetch('/input',{method:'POST',headers:{Authorization:token},body:JSON.stringify(m)}).catch(()=>{lastMoveKey='' });else g.input(id,m)}
 function pick(k){if(paused)return;build=build===k?'':k}
 onkeydown=e=>{if(pending>=0||$('#gate').open)return
 if(e.code==='KeyP'&&id==='me'){if(!e.repeat)togglePause();return}
 if(paused)return
 if(speedEnabled()&&(testing?['KeyZ','KeyX','KeyC']:['KeyZ','KeyC']).includes(e.code)){setRate({KeyZ:1,KeyX:2,KeyC:3}[e.code]);return}
-keys[e.code]=1;if(!id||e.repeat)return
+keys[e.code]=1;if(!e.repeat&&/^Key[WASD]$/.test(e.code))pushDirection();if(!id||e.repeat)return
 if(e.code==='KeyR')send({k:'reload'})
 if(/^(Digit|Numpad)[1-7]$/.test(e.code)){
 let i=+e.code.slice(-1)-1
 buttons[i].classList.toggle('pressed',true)
 setTimeout(()=>buttons[i].classList.toggle('pressed',false),150)
 equip(i)}
-if(e.code==='Escape'){build='';if(!$('#refill').hidden)closeRefill()}};onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};fire=false}
+if(e.code==='Escape'){build='';if(!$('#refill').hidden)closeRefill()}};onkeyup=e=>{keys[e.code]=0;if(/^Key[WASD]$/.test(e.code))pushDirection()};onblur=()=>{keys={};fire=tap=false;pushDirection()}
 let aimed=false
 cv.onmousemove=e=>{aimed=true;mx=e.offsetX*960/cv.clientWidth;my=e.offsetY*576/cv.clientHeight}
 cv.oncontextmenu=e=>e.preventDefault()
@@ -1308,7 +1308,7 @@ c.translate(13,13);c.scale(.1,.1)
 }
 c.strokeStyle='#a4e6ffda';c.fillStyle='#84d6ff38';c.lineWidth=mini?10:1.6
 if(point){
-c.setLineDash([7,6]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(...point);c.stroke();c.setLineDash([])
+
 c.beginPath();c.arc(...point,blastRadius,0,Math.PI*2);c.fill();c.stroke()
 }else if(i<2){
 c.save();c.translate(p.x,p.y);c.rotate(a)
@@ -1317,7 +1317,7 @@ let w=halfMelee(i);c.fillRect(0,-w,r,2*w);c.strokeRect(0,-w,r,2*w);c.restore()
 c.save();c.translate(p.x,p.y);c.rotate(ray.a)
 c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.clip()
 c.fillStyle=i===3?'#84d6ff12':'#84d6ff30';c.fillRect(-8,-21,ray.d+8,42)
-c.beginPath();c.moveTo(0,0);c.lineTo(ray.d,0);c.stroke();c.restore()
+c.restore()
 }
 if(!mini)for(let z of hits){
 c.beginPath();c.ellipse(z.x,z.y+9,z.boss?47:28,z.boss?28:17,0,0,Math.PI*2)
@@ -1398,12 +1398,81 @@ for(let p of s.p)dot(p.x,p.y,'#7dfccc',6)
 c.strokeStyle='#bfd5db99';c.lineWidth=1;c.strokeRect(13+cx/10,13+cy/10,96,57)
 phaseBanner()
 if(['lost','won'].includes(s.phase)){rect(0,246,960,80,'#112235ea');label(480,292,s.phase==='won'?s.aiMode?tr('YP Base Secured! • Team bounty +','기지 방어 성공! • 팀 보상 +')+(10*s.rules.gold)+'G':tr('YP Base Secured!   •   UFO bounty +','기지 방어 성공!   •   보스 보상 +')+(10*s.rules.gold)+'G':tr('Defeat　·　Return to the lobby to retry','방어 실패　·　로비에서 다시 도전하세요'))}}
+// Presentation only. Server positions and hit tests remain authoritative.
+const visuals=new Map()
+let lastDrawTime=0,lastMoveKey='',lastMoveTime=-Infinity,moveSeq=0,dirSeq=0,lastDir='',lag=80,ack=0
+const sentTimes=new Map()
+function followPlayer(p){
+cx=Math.round(Math.min(W-960,Math.max(0,p.x-480)))
+cy=Math.round(Math.min(H-576,Math.max(0,p.y-288)))
+}
+function direction(){return [(keys.KeyD||0)-(keys.KeyA||0),(keys.KeyS||0)-(keys.KeyW||0)]}
+function moveInput(p){
+let [dx,dy]=direction(),v=token&&visuals.get(id)||p
+let tx=mx+cx,ty=my+cy,a=Math.atan2(ty-v.y,tx-v.x),f=fire||tap
+let m={k:'move',dx,dy,a,tx,ty,f}
+if(token){
+let now=performance.now(),dir=dx+','+dy,key=[dir,Math.round(a*1000),f,p.gun===6?tx+','+ty:''].join('|')
+if(key===lastMoveKey&&now-lastMoveTime<250)return
+m.seq=++moveSeq
+if(dir!==lastDir){lastDir=dir;dirSeq=m.seq}
+lastMoveKey=key;lastMoveTime=now;sentTimes.set(m.seq,now)
+if(sentTimes.size>64)sentTimes.delete(sentTimes.keys().next().value)
+}
+send(m)
+}
+function pushDirection(){
+if(!token||!['prep','fight'].includes(s.phase))return
+let p=s.p.find(p=>p.id===id)
+if(p)moveInput(p)
+}
+function receivePositions(now){
+for(let key of visuals.keys())if(!s.p.some(p=>p.id===key))visuals.delete(key)
+for(let p of s.p){
+let v=visuals.get(p.id)
+if(!v||!p.hp||Math.hypot(v.x-p.x,v.y-p.y)>120){
+visuals.set(p.id,{x:p.x,y:p.y,ex:0,ey:0});continue
+}
+if(p.id!==id)continue
+let seq=p.u?.seq||0
+if(seq>ack&&sentTimes.has(seq)){
+lag=.8*lag+.2*Math.min(220,Math.max(0,now-sentTimes.get(seq)-25));ack=seq
+}
+let [dx,dy]=direction()
+if(seq<dirSeq||lastDir!==dx+','+dy){v.ex=v.ey=0;continue}
+let ahead=lag*.16/Math.max(1,Math.hypot(dx,dy))/(p.chill>0?1.6:1)
+v.ex=p.x+dx*ahead-v.x;v.ey=p.y+dy*ahead-v.y
+}
+}
+function drawNetwork(now,fraction){
+let dt=Math.min(50,Math.max(0,now-lastDrawTime));lastDrawTime=now
+let original=s.p
+s.p=original.map(p=>{
+let v=visuals.get(p.id)
+if(!v)return p
+if(p.id!==id){
+let k=1-Math.exp(-dt/38);v.x+=(p.x-v.x)*k;v.y+=(p.y-v.y)*k
+}else{
+if(p.hp&&['prep','fight'].includes(s.phase)&&now-stamp<350){
+let [dx,dy]=direction(),step=dt*.16/Math.max(1,Math.hypot(dx,dy))/(p.chill>0?1.6:1)
+let k=1-Math.exp(-dt/100)
+let x=Math.max(14,Math.min(W-14,v.x+dx*step+v.ex*k)),y=Math.max(18,Math.min(H-16,v.y+dy*step+v.ey*k))
+v.ex*=1-k;v.ey*=1-k
+if(Math.hypot(x-s.map.base[0],y-s.map.base[1])>47&&!s.map.blocked.some(b=>Math.hypot(x-b.x,y-b.y)<32)){v.x=x;v.y=y}
+}else{v.x=p.x;v.y=p.y;v.ex=v.ey=0}
+followPlayer(v)
+}
+return {...p,x:v.x,y:v.y}
+})
+try{draw(fraction)}finally{s.p=original}
+}
 function frame(){if(paused)return;
 let p=s.p.find(p=>p.id===id)
 if(p){
 let prep=s.phase==='prep',wait=s.phase==='wait',end=['won','lost'].includes(s.phase)
-cx=Math.round(Math.min(W-960,Math.max(0,p.x-480)));cy=Math.round(Math.min(H-576,Math.max(0,p.y-288)))
-if(!end&&!wait)send({k:'move',dx:(keys.KeyD||0)-(keys.KeyA||0),dy:(keys.KeyS||0)-(keys.KeyW||0),a:Math.atan2(my+cy-p.y,mx+cx-p.x),tx:mx+cx,ty:my+cy,f:fire||tap});tap=false
+if(!token)followPlayer(p)
+if(!end&&!wait)moveInput(p)
+tap=false
 if(!token)g.tick()
 if(end)$("#speedPanel").hidden=true
 readEffects()
@@ -1447,7 +1516,7 @@ btn.disabled=!p.hp;btn.classList.toggle('on',active)})
 if(!token)stamp=performance.now()
 }
 let stamp=performance.now()
-function render(now){if(paused){requestAnimationFrame(render);return}advanceTest(now);draw(speedEnabled()?carry/50:Math.max(0,Math.min(1,(now-stamp)/50)));requestAnimationFrame(render)}
+function render(now){if(paused){requestAnimationFrame(render);return}advanceTest(now);if(token)drawNetwork(now,Math.max(0,Math.min(1,(now-stamp)/50)));else draw(speedEnabled()?carry/50:Math.max(0,Math.min(1,(now-stamp)/50)));requestAnimationFrame(render)}
 setInterval(()=>{if(!speedEnabled())frame()},50)
 requestAnimationFrame(render)
 setLanguage(ko?'ko':'en')

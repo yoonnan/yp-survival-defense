@@ -22,8 +22,15 @@ return
 if(req.method==='POST'&&users.has(req.headers.authorization)){
 let {r,id}=users.get(req.headers.authorization),b=''
 req.on('data',c=>{if(b.length<1024)b+=c})
-req.on('end',()=>{try{let m=JSON.parse(b);if(m)r.input(id,m)}catch{}res.end()});return}
+req.on('end',()=>{try{let m=JSON.parse(b);if(m?.k==='move'&&Number.isSafeInteger(m.seq)){
+let player=r.s.p.find(p=>p.id===id)
+if(player&&m.seq>(player.u?.seq||0))r.input(id,m)
+}else if(m)r.input(id,m)}catch{}res.end()});return}
 res.writeHead(404);res.end()
 }).listen(process.env.PORT||8080)
 setInterval(()=>{for(let r of rooms.values())r.tick()
-for(let {r,res} of users.values())if(!res.writableNeedDrain)res.write('data: '+JSON.stringify(r.s)+'\n\n')},50)
+const packets=new Map()
+for(let {r,res} of users.values())if(!res.writableNeedDrain){
+if(!packets.has(r))packets.set(r,'data: '+JSON.stringify(r.s)+'\n\n')
+res.write(packets.get(r))
+}},50)
