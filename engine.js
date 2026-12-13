@@ -72,7 +72,7 @@ return [
 {ticks:100+10*n},
 {heal:60+4*n},
 {ticks:200+10*n,damage:75+8*n},
-{ticks:60,damage:40+5*n,strikes:2+Math.floor(n/2)},
+{ticks:60,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
 {ticks:160+10*n,damage:48+3*n}
 ][i]
 }
@@ -367,7 +367,7 @@ s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
 for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)hit(z,r.damage||arms[6][6],r.owner)
-s.shots.push({blast:true,x:r.tx,y:r.ty,t:12})
+s.shots.push({blast:true,glow:!!r.glow,x:r.tx,y:r.ty,t:12})
 s.boom++
 return false
 })
