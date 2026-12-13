@@ -58,6 +58,18 @@ let dx=o.x-z.x,dy=o.y-z.y,r=Math.hypot(dx,dy)
 return r<=KICK_RANGE&&dx*Math.cos(z.kick.a)+dy*Math.sin(z.kick.a)>=r*Math.cos(KICK_HALF)-1e-7
 }
 const maps={camp:{name:'YP SURVIVAL DEFENSE',base:[768,480],gates:[[0,480],[1536,480],[768,0],[768,960]],blocked:[]}}
+const xpSteps=[0,200,400,700,1000,1300,1600,2000,2400,2800]
+function skillStats(i,level=1){
+let n=Math.min(10,Math.max(1,level))-1
+return [
+{damage:90+25*n,radius:150+10*n},
+{ticks:100+10*n},
+{heal:60+4*n},
+{ticks:200+10*n,damage:75+8*n},
+{ticks:60,damage:65+7*n},
+{ticks:160+10*n,damage:48+3*n}
+][i]
+}
 function game(code='',open=false,map=maps.camp,testMode=false){
 const aiMode=testMode==='ai'
 const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
@@ -84,12 +96,12 @@ if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
 if(s.p.length>=4)return
 let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
-s.p.push({id,name,skin,i,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
+s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
 }
 function cast(p){
 if(s.phase!=='fight'||!p.hp||p.usedWave===s.w)return
-let skill=p.skin
+let skill=p.skin,stats=skillStats(skill,p.level)
 p.usedWave=s.w
 function pulse(o){s.magic.push({x:o.x,y:o.y,skill,t:16,fx:true})}
 pulse(p)
@@ -97,10 +109,12 @@ if(skill===0){
 let a=p.i*Math.PI/2
 p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
 p.recall=s.w;pulse(p)
-}else if(skill===1)s.frost+=100
+s.magic.at(-1).radius=stats.radius
+for(let z of s.z)if(dist(z,{x:X,y:Y})<=stats.radius)z.h-=stats.damage
+}else if(skill===1)s.frost+=stats.ticks
 else if(skill===2){
-for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+60);if(ally!==p)pulse(ally)}
-}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:[0,0,0,200,60,100][skill],cd:0,a:0})
+for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+stats.heal);if(ally!==p)pulse(ally)}
+}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,damage:stats.damage,cd:0,a:0})
 }
 function magicTick(){
 for(let p of s.p)if(p.bot&&p.hp&&p.usedWave!==s.w){
@@ -114,7 +128,7 @@ if(m.skill===4){
 if(m.t%5===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
-for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)z.h-=65
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)z.h-=m.damage
 s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true})
 }
 continue
@@ -128,7 +142,7 @@ if(rabbit&&range>38){
 let step=Math.min(11,range-32)
 m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
 }else if(!m.cd){
-target.h-=rabbit?75:48;m.cd=rabbit?9:4
+target.h-=m.damage;m.cd=rabbit?9:4
 m.tx=target.x;m.ty=target.y;m.flash=3
 }
 }
@@ -285,6 +299,7 @@ let serial=0,shareCursor=0
 function emit(x,y,gold=0){s.events.push({x,y,gold,num:++serial,life:15})}
 function tick(){
 const previousBaseHP=s.hp
+for(let p of s.p)if(p.levelFlash)p.levelFlash--
 s.events=s.events.filter(f=>--f.life>0)
 if(s.phase==='prep')setDifficulty()
 if(!s.p.length||!['prep','fight'].includes(s.phase))return
@@ -298,7 +313,7 @@ s.boom++
 return false
 })
 if(s.phase==='prep'&&(--s.t<=0||s.p.every(p=>p.ready))){
-setDifficulty();s.phase='fight';s.left=s.waveSize;s.t=0}
+setDifficulty();s.phase='fight';s.defeated=0;s.left=s.waveSize;s.t=0}
 for(let p of s.p){
 if(p.hp<=0)continue
 let i=p.gun,b=p.bag[i],[,,cap,,delay,cd,dmg,range]=arms[i]
@@ -369,6 +384,13 @@ target.h-=b.lv===2?39:24;s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 function rewards(){
 s.z=s.z.filter(z=>{
 if(z.h>0)return true
+// Split each wave's 100 XP across its actual spawn count without rounding loss.
+s.defeated=Math.min(s.waveSize,(s.defeated||0)+1)
+let gain=Math.floor(100*s.defeated/s.waveSize)-Math.floor(100*(s.defeated-1)/s.waveSize)
+for(let p of s.p){
+p.xp=Math.min(xpSteps.at(-1),p.xp+gain)
+if(p.level<10&&p.xp>=xpSteps[p.level]){p.level++;p.levelFlash=42}
+}
 let pay=Math.round(s.rules.gold*(z.boss?10:bounty[z.kind]||1))
 if(!aiMode){
 emit(z.x,z.y,pay);s.p.forEach(p=>p.g+=pay)
