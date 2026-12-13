@@ -55,7 +55,7 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 <label for="nick">NICKNAME</label><input id="nick" maxlength="10" autocomplete="off" placeholder="Scout">
 <h2>CHOOSE YOUR SURVIVOR</h2><div id="roster" role="group" aria-label="Survivors"></div></section>
 <section id="actions" style="border-top:0;border-right:0;border-bottom:0;border-radius:0">
-<section id="identity" style="border:0"><img id="preview" alt="Selected survivor"><b id="playerName"></b></section>
+<section id="identity" style="border:0"><img id="preview" alt="Selected survivor"><b id="playerName"></b><small id="abilityDesc" style="display:block;line-height:1.45;padding:3px;color:#c7e8ff"></small></section>
 <div class="soloRow" style="grid-template-columns:1fr 1fr"><button class="go" onclick="join('solo')">Play Solo</button><button id="testStart" onclick="join('test')">Test Mode</button></div>
 <div style="grid-template-columns:1fr"><button style="background:#437c71" onclick="join('bots')">AI Co-op · You + 3 AI</button></div>
 <button onclick="join('random')">Quick Match</button>
@@ -126,7 +126,7 @@ return r<=KICK_RANGE&&dx*Math.cos(z.kick.a)+dy*Math.sin(z.kick.a)>=r*Math.cos(KI
 const maps={camp:{name:'YP SURVIVAL DEFENSE',base:[768,480],gates:[[0,480],[1536,480],[768,0],[768,960]],blocked:[]}}
 function game(code='',open=false,map=maps.camp,testMode=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],rockets:[],boom:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
 function place(x,y,k){
 const modern=k==='tower2'
 s.walls.push({x,y,k:modern?'tower':k,lv:modern?2:1,seq:0,h:modern?350:200,cd:0,a:0})
@@ -144,7 +144,7 @@ function setDifficulty(){
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
  s.waveSize=s.w===30?1:Math.round((6+s.w*2)*s.rules.count/100)
 }
-function prep(){setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=100;p.chill=0;p.thrust=null}}
+function prep(){s.magic=[];s.frost=0;setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=100;p.chill=0;p.thrust=null}}
 function add(id,name,skin=0){
 if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
@@ -153,11 +153,59 @@ let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
 s.p.push({id,name,skin,i,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
 }
+function cast(p){
+if(s.phase!=='fight'||!p.hp||p.usedWave===s.w)return
+let skill=p.skin
+p.usedWave=s.w
+function pulse(o){s.magic.push({x:o.x,y:o.y,skill,t:16,fx:true})}
+pulse(p)
+if(skill===0){
+let a=p.i*Math.PI/2
+p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
+p.recall=s.w;pulse(p)
+}else if(skill===1)s.frost+=100
+else if(skill===2){
+for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+60);if(ally!==p)pulse(ally)}
+}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:[0,0,0,200,60,100][skill],cd:0,a:0})
+}
+function magicTick(){
+for(let p of s.p)if(p.bot&&p.hp&&p.usedWave!==s.w){
+let boss=s.z.some(z=>z.boss),danger=s.z.some(z=>Math.hypot(z.x-X,z.y-Y)<185)
+if([danger&&p.hp<40,!s.frost&&(boss||s.z.length>=6),s.p.some(o=>o.hp>0&&o.hp<=40),danger||boss,boss||s.z.length>=5,s.z.some(z=>dist(p,z)<260)&&(boss||s.z.length>=4)][p.skin])cast(p)
+}
+for(let m of s.magic){
+if(m.fx)continue
+let live=s.z.filter(z=>z.h>0)
+if(m.skill===4){
+if(m.t%5===0){
+let aim=live[Math.floor(Math.random()*live.length)]
+let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)z.h-=65
+s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true})
+}
+continue
+}
+let rabbit=m.skill===3,target,range=rabbit?Infinity:440
+for(let z of live){let d=dist(m,z);if(d<range){target=z;range=d}}
+if(m.cd>0)m.cd--
+if(!target)continue
+m.a=Math.atan2(target.y-m.y,target.x-m.x)
+if(rabbit&&range>38){
+let step=Math.min(11,range-32)
+m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
+}else if(!m.cd){
+target.h-=rabbit?75:48;m.cd=rabbit?9:4
+m.tx=target.x;m.ty=target.y;m.flash=3
+}
+}
+s.magic=s.magic.filter(m=>{if(m.flash)m.flash--;return --m.t>0})
+}
 function input(id,m){
 let p=s.p.find(p=>p.id===id);if(!p)return
 if(m.k==='move'){p.u=m;return}
 if(s.phase==='wait'&&p===s.p[0]&&m.k==='ready')return prep()
 if(!['prep','fight'].includes(s.phase)||!p.hp)return
+if(m.k==='skill'){cast(p);return}
 let i=m.i
 if(m.k==='equip'&&Number.isInteger(i)&&arms[i]&&i>=0){
 if(p.thrust||(aiMode&&s.w===1))return
@@ -375,6 +423,7 @@ let j=()=>Math.random()*140-70
 s.z.push({x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82})
 s.left--}
 s.t=Math.ceil(Math.max(7,24-1.28*s.w))}
+magicTick()
 for(let b of s.walls){
 if(b.k!=='tower'||--b.cd>0)continue
 let target,d=b.lv===2?335:260
@@ -402,7 +451,9 @@ s.events.at(-1).boss=!!z.boss
 return false})
 }
 rewards()
+let frozen=s.frost>0&&s.frost--%2===0
 for(let z of s.z){
+if(frozen)continue
 let k=z.kind||0,stats=types[k],speed=z.boss?3.1:(1.4+Math.min(12,s.w)*.23)*stats[3],wall
 if(k===9&&z.h<z.max/2)speed*=1.65
 if(z.cd>0)z.cd--
@@ -613,6 +664,66 @@ $('#refillBuy').textContent=tr('Buy & reload ','구매 후 장전 ')+amount
 $('#refillClose').textContent=tr('Later','나중에')
 }
 
+const abilities=[
+['Recall','귀환','Warp to the YP base','YP 기지로 즉시 귀환'],
+['Deep Freeze','빙결','Slow all enemies by 50% for 5s','5초간 모든 적의 행동 속도 50% 감소'],
+['Bloom','새싹 치유','Restore 60 HP to each surviving ally','자신과 살아 있는 팀원 모두 체력 60 회복'],
+['Bunny Guard','토끼 전사','Call a rabbit warrior for 10s','10초간 적을 추격하는 토끼 전사 소환'],
+['Thunderstorm','낙뢰','12 random area strikes across the map in 3s','3초간 전장의 무작위 적에게 광역 낙뢰 12회'],
+['Star Cannon','별빛 포탑','Summon a star turret here for 5s','현재 위치에 5초간 별빛 포탑 소환']]
+function abilityName(i){return tr(...abilities[i].slice(0,2))}
+function abilityHUD(p){
+if(!p||!['fight','prep'].includes(s.phase))return
+let used=p.usedWave===s.w,active=s.magic.find(m=>!m.fx&&m.owner===p.id)
+let left=p.skin===1?s.frost:active?.t
+let color=roster[p.skin][1],ready=!used&&p.hp&&s.phase==='fight'
+let status=!p.hp?tr('KO','전투 불능'):s.phase==='prep'?tr('In combat','전투 시 사용'):used?(left?(left/20).toFixed(1)+'s':tr('Used','사용 완료')):tr('Ready','사용 가능')
+c.save()
+rect(12,529,220,34,'#0b1829ed');rect(12,529,3,34,color)
+rect(21,534,24,24,ready?color:'#526279')
+label(33,552,'F');label(103,551,abilityName(p.skin),color);label(193,551,status,ready?'#89ffcc':'#becbd8')
+if(s.frost>0){rect(13,119,152,23,'#153657ed');label(89,136,tr('Freeze ','빙결 ')+(s.frost/20).toFixed(1)+'s','#a6ecff')}
+c.restore()
+}
+function drawMagic(){
+c.save()
+if(s.frost>0){
+rect(cx,cy,960,576,'#63caff14')
+for(let z of s.z)oval(z.x,z.y+10,24,9,'#8eeaff75')
+}
+for(let m of s.magic){
+let {x,y,skill,t}=m,col=roster[skill][1]
+c.save()
+if(m.fx){
+c.globalAlpha=Math.min(1,t/6)
+c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.ellipse(x,y,m.bolt?72:57-t*2,m.bolt?72:32-t,0,0,7);c.stroke()
+if(m.bolt){
+oval(x,y,72,72,'#ffe58033')
+for(let w of [10,4]){
+c.strokeStyle=w===10?'#ffbe38':'#fffbd1';c.lineWidth=w;c.beginPath();c.moveTo(x,y)
+for(let j=1;j<=16;j++)c.lineTo(x+(j%2?22:-8),y-j*42)
+c.stroke()}
+}else if(skill===2){rect(x-12,y-70+t,24,8,col);rect(x-4,y-78+t,8,24,col)}
+else for(let j=0;j<8;j++){let a=j*.785+t*.08;rect(x+33*Math.cos(a),y-60+t*3+17*Math.sin(a),5,5,col)}
+}else if(skill!==4){
+oval(x,y+11,22,8,'#101b3088')
+if(m.flash){
+c.strokeStyle=col;c.lineWidth=6;c.beginPath();c.moveTo(x,y-12);c.lineTo(m.tx,m.ty);c.stroke()
+c.strokeStyle='#ffffff';c.lineWidth=2;c.stroke()}
+if(skill===3){
+let h=y-10-Math.abs(Math.sin(t*.35))*5
+sprite(x,h,'..aa....aa../.abba..abba./.acba..abca./.acbaaaabca./.abbbbbbbba./abbbbbbbbbba/ababbdbbabba/abbcbbbbcbba/.abbbbbbbba./..acccccca../..aeebbeea../..aeebbeea../.abba..abba.',{a:'#302442',b:'#fff6ec',c:'#ff8fbb',d:'#ae456a',e:'#746196'},3)
+c.save();c.translate(x,h+7);c.rotate(m.a);rect(10,-4,21,8,'#783a63');rect(14,-3,23,5,'#fff6cc');rect(14,-8,4,16,col);c.restore()
+}else{
+sprite(x,y-10,'.....dd...../....dbbd..../...dbccbd.../..dbccccbd../...dbccbd.../....dbbd..../..aaaddaaa../.aeeabb aeea./aeeebbbbeeea/abbbbaabbbba/aaaaaaaaaaaa'.replace(' ',''),{a:'#241944',b:'#b594ff',c:'#f4ffff',d:'#84f7ff',e:'#6950b9'},4)
+c.save();c.translate(x,y-12);c.rotate(m.a);rect(0,-5,31,10,'#41245f');rect(0,-2,34,4,'#affaff');c.restore()
+}
+bar(x,y+21,t/(skill===3?200:100),34)
+}
+c.restore()
+}
+c.restore()
+}
 let skin=0
 try{
 let data=JSON.parse(localStorage.getItem('yp.profile.v1'))
@@ -621,6 +732,9 @@ if(data&&typeof data.name==='string')$('#nick').value=data.name.slice(0,10)
 }catch{}
 function playerName(){return $('#nick').value.trim()||tr(roster[skin][0],heroNames[skin])}
 function preview(){
+let info=$('#abilityDesc')
+info.textContent='[F] '+abilityName(skin)+' · '+tr('Once per wave','라운드당 1회')+' — '+tr(...abilities[skin].slice(2))
+info.style.color=roster[skin][1]
 $('#preview').src=portraits[skin].toDataURL()
 $('#playerName').textContent=playerName()
 $('#nick').placeholder=tr(roster[skin][0],heroNames[skin])
@@ -715,6 +829,7 @@ if(e.code==='KeyP'&&id==='me'){if(!e.repeat)togglePause();return}
 if(paused)return
 if(speedEnabled()&&(testing?['KeyZ','KeyX','KeyC']:['KeyZ','KeyC']).includes(e.code)){setRate({KeyZ:1,KeyX:2,KeyC:3}[e.code]);return}
 keys[e.code]=1;if(!e.repeat&&/^Key[WASD]$/.test(e.code))pushDirection();if(!id||e.repeat)return
+if(e.code==='KeyF'){e.preventDefault?.();if(s.phase==='fight')send({k:'skill'});return}
 if(e.code==='KeyR')send({k:'reload'})
 if(/^(Digit|Numpad)[1-7]$/.test(e.code)){
 let i=+e.code.slice(-1)-1
@@ -1342,6 +1457,7 @@ turret(b)}
 bar(x,y-(b.k==='spike'?42:31),b.h/(b.lv===2?350:200))}
 if(!id)for(let i=0;i<10;i++)actor(X+(i%2?1:-1)*(245+i*16),Y-200+i*44,0,true)
 for(let z of s.z){oval(z.x+6,z.y+16,25,9,'#13233677');monster(z,fraction)}
+drawMagic()
 for(let r of s.rockets)flight(r,fraction)
 for(let b of s.shots){
 if(b.blast){explosion(b, fraction);continue}
@@ -1397,6 +1513,7 @@ rect(340,84+offset,280,9,'#472637');rect(340,84+offset,280*z.h/z.max,9,heavy?'#f
 for(let p of s.p)dot(p.x,p.y,'#7dfccc',6)
 c.strokeStyle='#bfd5db99';c.lineWidth=1;c.strokeRect(13+cx/10,13+cy/10,96,57)
 phaseBanner()
+abilityHUD(localHero)
 if(['lost','won'].includes(s.phase)){rect(0,246,960,80,'#112235ea');label(480,292,s.phase==='won'?s.aiMode?tr('YP Base Secured! • Team bounty +','기지 방어 성공! • 팀 보상 +')+(10*s.rules.gold)+'G':tr('YP Base Secured!   •   UFO bounty +','기지 방어 성공!   •   보스 보상 +')+(10*s.rules.gold)+'G':tr('Defeat　·　Return to the lobby to retry','방어 실패　·　로비에서 다시 도전하세요'))}}
 // Presentation only. Server positions and hit tests remain authoritative.
 const visuals=new Map()
@@ -1430,8 +1547,8 @@ function receivePositions(now){
 for(let key of visuals.keys())if(!s.p.some(p=>p.id===key))visuals.delete(key)
 for(let p of s.p){
 let v=visuals.get(p.id)
-if(!v||!p.hp||Math.hypot(v.x-p.x,v.y-p.y)>120){
-visuals.set(p.id,{x:p.x,y:p.y,ex:0,ey:0});continue
+if(!v||v.recall!==p.recall||!p.hp||Math.hypot(v.x-p.x,v.y-p.y)>120){
+visuals.set(p.id,{recall:p.recall,x:p.x,y:p.y,ex:0,ey:0});continue
 }
 if(p.id!==id)continue
 let seq=p.u?.seq||0

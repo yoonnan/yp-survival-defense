@@ -60,7 +60,7 @@ return r<=KICK_RANGE&&dx*Math.cos(z.kick.a)+dy*Math.sin(z.kick.a)>=r*Math.cos(KI
 const maps={camp:{name:'YP SURVIVAL DEFENSE',base:[768,480],gates:[[0,480],[1536,480],[768,0],[768,960]],blocked:[]}}
 function game(code='',open=false,map=maps.camp,testMode=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],rockets:[],boom:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+const [X,Y]=map.base,s={aiMode,code,open,map,p:[],z:[],walls:[],events:[],shots:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
 function place(x,y,k){
 const modern=k==='tower2'
 s.walls.push({x,y,k:modern?'tower':k,lv:modern?2:1,seq:0,h:modern?350:200,cd:0,a:0})
@@ -78,7 +78,7 @@ function setDifficulty(){
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
  s.waveSize=s.w===30?1:Math.round((6+s.w*2)*s.rules.count/100)
 }
-function prep(){setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=100;p.chill=0;p.thrust=null}}
+function prep(){s.magic=[];s.frost=0;setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=100;p.chill=0;p.thrust=null}}
 function add(id,name,skin=0){
 if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
@@ -87,11 +87,59 @@ let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
 s.p.push({id,name,skin,i,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
 }
+function cast(p){
+if(s.phase!=='fight'||!p.hp||p.usedWave===s.w)return
+let skill=p.skin
+p.usedWave=s.w
+function pulse(o){s.magic.push({x:o.x,y:o.y,skill,t:16,fx:true})}
+pulse(p)
+if(skill===0){
+let a=p.i*Math.PI/2
+p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
+p.recall=s.w;pulse(p)
+}else if(skill===1)s.frost+=100
+else if(skill===2){
+for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+60);if(ally!==p)pulse(ally)}
+}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:[0,0,0,200,60,100][skill],cd:0,a:0})
+}
+function magicTick(){
+for(let p of s.p)if(p.bot&&p.hp&&p.usedWave!==s.w){
+let boss=s.z.some(z=>z.boss),danger=s.z.some(z=>Math.hypot(z.x-X,z.y-Y)<185)
+if([danger&&p.hp<40,!s.frost&&(boss||s.z.length>=6),s.p.some(o=>o.hp>0&&o.hp<=40),danger||boss,boss||s.z.length>=5,s.z.some(z=>dist(p,z)<260)&&(boss||s.z.length>=4)][p.skin])cast(p)
+}
+for(let m of s.magic){
+if(m.fx)continue
+let live=s.z.filter(z=>z.h>0)
+if(m.skill===4){
+if(m.t%5===0){
+let aim=live[Math.floor(Math.random()*live.length)]
+let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)z.h-=65
+s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true})
+}
+continue
+}
+let rabbit=m.skill===3,target,range=rabbit?Infinity:440
+for(let z of live){let d=dist(m,z);if(d<range){target=z;range=d}}
+if(m.cd>0)m.cd--
+if(!target)continue
+m.a=Math.atan2(target.y-m.y,target.x-m.x)
+if(rabbit&&range>38){
+let step=Math.min(11,range-32)
+m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
+}else if(!m.cd){
+target.h-=rabbit?75:48;m.cd=rabbit?9:4
+m.tx=target.x;m.ty=target.y;m.flash=3
+}
+}
+s.magic=s.magic.filter(m=>{if(m.flash)m.flash--;return --m.t>0})
+}
 function input(id,m){
 let p=s.p.find(p=>p.id===id);if(!p)return
 if(m.k==='move'){p.u=m;return}
 if(s.phase==='wait'&&p===s.p[0]&&m.k==='ready')return prep()
 if(!['prep','fight'].includes(s.phase)||!p.hp)return
+if(m.k==='skill'){cast(p);return}
 let i=m.i
 if(m.k==='equip'&&Number.isInteger(i)&&arms[i]&&i>=0){
 if(p.thrust||(aiMode&&s.w===1))return
@@ -309,6 +357,7 @@ let j=()=>Math.random()*140-70
 s.z.push({x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82})
 s.left--}
 s.t=Math.ceil(Math.max(7,24-1.28*s.w))}
+magicTick()
 for(let b of s.walls){
 if(b.k!=='tower'||--b.cd>0)continue
 let target,d=b.lv===2?335:260
@@ -336,7 +385,9 @@ s.events.at(-1).boss=!!z.boss
 return false})
 }
 rewards()
+let frozen=s.frost>0&&s.frost--%2===0
 for(let z of s.z){
+if(frozen)continue
 let k=z.kind||0,stats=types[k],speed=z.boss?3.1:(1.4+Math.min(12,s.w)*.23)*stats[3],wall
 if(k===9&&z.h<z.max/2)speed*=1.65
 if(z.cd>0)z.cd--
