@@ -87,6 +87,10 @@ header button,footer button{padding:6px 8px;font-size:12px}
 
 #controls kbd{margin-right:2px}
 }
+#repair.recommend{background:#522e19;color:#fff3b2;border:2px solid #ffc446;box-shadow:0 0 10px #ffb53088;opacity:1}
+#repair.recommend:before{content:'';display:inline-block;vertical-align:middle;margin-right:8px;width:30px;height:22px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24'%3E%3Cpath fill='%23ffcb43' stroke='%23231710' stroke-width='1.6' stroke-linejoin='round' d='M6 9L12 2H17V5L15 8H29Q33 10 29 13H21L20 18L17 22H10L6 19Z'/%3E%3Cpath fill='%23fff7c3' d='M1 8H7V22H1Z'/%3E%3Cpath stroke='%23ad5915' stroke-width='1.6' d='M16 13H21M15 16H20M14 19H19'/%3E%3C/svg%3E")}
+@media(prefers-reduced-motion:no-preference){#repair.recommend:before{animation:pointRepair .55s ease-in-out infinite alternate}}
+@keyframes pointRepair{to{transform:translateX(5px)}}
 </style>
 <main><header><strong>YP SURVIVAL DEFENSE</strong><span id="hud">OUTPOST / 21</span><output id="wallet" hidden></output><button id="music" onclick="musicSwitch()">Music On</button><button id="sound" onclick="mute()">Sound On</button><button onclick="location.reload()">Lobby</button></header>
 <section><canvas width="960" height="576"></canvas><button id="skipReady" aria-keyshortcuts="Enter" hidden type="button" onclick="if(s.phase==='prep')send({k:'ready'})"></button>
@@ -111,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V47</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V48</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -579,7 +583,7 @@ if(--z.dig>0)return true
 s.z.push(z);return false
 })
 if(s.w===30&&s.left){
-let hp=10000*s.rules.boss/100
+let hp=20000*s.rules.boss/100
 s.z.push({x:X+270,y:Y,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
 s.left=0
 }else if(s.left&&--s.t<=0){
@@ -592,7 +596,7 @@ let count=s.w<15?0:1+Math.floor((s.w-15)/3)
 let siege=count&&((s.waveSize-s.left)%Math.floor(s.waveSize/count)===0)&&(s.waveSize-s.left)<count*Math.floor(s.waveSize/count)
 if(!boss&&siege)kind=14
 else if(!boss&&s.w>=5&&kind!==1&&Math.random()<.095)kind=13
-let baseHP=boss?(kind===11?2800:2400):Math.round((35+s.w*10)*types[kind][2])
+let baseHP=boss?(kind===11?4200:3600):Math.round((35+s.w*10)*types[kind][2])
 if(aiMode&&!boss)baseHP*=1+.45*Math.min(1,s.w/4)*Math.max(0,Math.min(1,(16-s.w)/6))
 let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
@@ -1292,7 +1296,7 @@ return
 if(pingPoint){closePing();return}
 if(e.button!==0)return
 if(build==='sell'&&s.phase==='prep')promptSale(wallAt(mx+cx,my+cy))
-else if(build&&s.phase==='prep')placeSelected()
+else if(build&&s.phase==='prep')return
 else{fire=true;tap=true}}
 let tap=false;onmouseup=()=>fire=false
 function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -2258,7 +2262,9 @@ $('#hud').textContent=(s.hard?tr('HARD','하드'):tr('NORMAL','노말'))+' · '+
 if(prep&&s.rules?.soloBonus)$('#hud').textContent+=tr(' · Solo +20%',' · 솔로 +20%')
 if(token&&(!wait||s.open))$('#hud').textContent+=' · #'+s.code
 $('footer').hidden=end;$('#rack').hidden=wait||end;if(pending>=0&&(end||!p.hp||(!prep&&!$('#confirmBuy').disabled)))dismiss()
-$('#shop').hidden=$('#repair').hidden=!prep;$('#repair').disabled=s.hp>=500||p.g<100;$('#ok').hidden=!(prep||wait&&s.p[0]===p)
+$('#shop').hidden=$('#repair').hidden=!prep;$('#repair').classList.toggle('recommend',prep&&s.hp<250)
+$('#repair').title=prep&&s.hp<250?tr('Base below 50% · Repair recommended','기지 체력 50% 미만 · 수리 추천'):''
+$('#repair').disabled=s.hp>=500||p.g<100;$('#ok').hidden=!(prep||wait&&s.p[0]===p)
 let skip=$('#skipReady')
 skip.hidden=!prep
 if(prep){
@@ -2281,7 +2287,7 @@ let line=s.p.filter(v=>v.bot).map(v=>v.name+' · '+v.g+'G · '+gunName(v.gun)+(v
 if(info.textContent!==line)info.textContent=line
 }
 let debut=types.find(t=>t[1]===s.w)
-$('#tip').textContent=build==='sell'?tr('Click your structure to check the refund · Right click to cancel','본인 건물 클릭 시 판매 금액 확인 · 우클릭 취소'):s.aiMode&&s.w===1&&!build?tr('Sword only in wave 1 · Kill gold is shared equally','첫 라운드는 기본 검만 사용 · 처치 골드는 팀원끼리 균등 분배') :ko?(prep&&debut&&!build?'라운드 '+s.w+'  •  새 적 등장  '+(s.w===20?'래비저 + 골리앗':enemyNames[types.indexOf(debut)]):build?'B 또는 좌클릭 설치 · 우클릭 취소 · 기지 중심과 맵 가장자리에는 설치할 수 없어요':!p.hp?'다음 라운드에 부활합니다':'무기는 정비 중에 구매할 수 있어요'):prep&&debut&&!build?'WAVE '+s.w+'  •  NEW ENEMY: '+(s.w===20?'RAVAGER + GOLIATH':debut[0].toUpperCase())+'':build?'B or click to place · Right-click to cancel · Keep clear of the base and map edges':!p.hp?'Respawning next wave':'Buy weapons during prep'
+$('#tip').textContent=build==='sell'?tr('Click your structure to check the refund · Right click to cancel','본인 건물 클릭 시 판매 금액 확인 · 우클릭 취소'):s.aiMode&&s.w===1&&!build?tr('Sword only in wave 1 · Kill gold is shared equally','첫 라운드는 기본 검만 사용 · 처치 골드는 팀원끼리 균등 분배') :ko?(prep&&debut&&!build?'라운드 '+s.w+'  •  새 적 등장  '+(s.w===20?'래비저 + 골리앗':enemyNames[types.indexOf(debut)]):build?'B키로 설치 · 우클릭 취소 · 기지 중심과 맵 가장자리에는 설치할 수 없어요':!p.hp?'다음 라운드에 부활합니다':'무기는 정비 중에 구매할 수 있어요'):prep&&debut&&!build?'WAVE '+s.w+'  •  NEW ENEMY: '+(s.w===20?'RAVAGER + GOLIATH':debut[0].toUpperCase())+'':build?'Press B to place · Right-click to cancel · Keep clear of the base and map edges':!p.hp?'Respawning next wave':'Buy weapons during prep'
 buttons.forEach((btn,i)=>{
 let [n,cost,size]=arms[i],a=p.bag[i],active=i===p.gun
 let html='<kbd>'+(i+1)+'</kbd>'+icons[i]+gunName(i)+(a?.plus?' +'+a.plus:'')+'<span>'+(a?(active?tr('EQUIPPED','장착 중'):tr('Owned','보유')):(size?size+tr(' rounds','발'):tr('Melee','근접'))+' · '+cost+'G')+'</span>'

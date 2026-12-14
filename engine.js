@@ -463,7 +463,7 @@ if(--z.dig>0)return true
 s.z.push(z);return false
 })
 if(s.w===30&&s.left){
-let hp=10000*s.rules.boss/100
+let hp=20000*s.rules.boss/100
 s.z.push({x:X+270,y:Y,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
 s.left=0
 }else if(s.left&&--s.t<=0){
@@ -476,7 +476,7 @@ let count=s.w<15?0:1+Math.floor((s.w-15)/3)
 let siege=count&&((s.waveSize-s.left)%Math.floor(s.waveSize/count)===0)&&(s.waveSize-s.left)<count*Math.floor(s.waveSize/count)
 if(!boss&&siege)kind=14
 else if(!boss&&s.w>=5&&kind!==1&&Math.random()<.095)kind=13
-let baseHP=boss?(kind===11?2800:2400):Math.round((35+s.w*10)*types[kind][2])
+let baseHP=boss?(kind===11?4200:3600):Math.round((35+s.w*10)*types[kind][2])
 if(aiMode&&!boss)baseHP*=1+.45*Math.min(1,s.w/4)*Math.max(0,Math.min(1,(16-s.w)/6))
 let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
