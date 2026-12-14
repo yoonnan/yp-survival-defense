@@ -115,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V50</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V51</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -191,11 +191,11 @@ function skillStats(i,level=1){
 let n=Math.min(10,Math.max(1,level))-1
 return [
 {ticks:200+20*n,shield:0.30},
-{ticks:100+10*n},
+{ticks:100+10*n,damage:n>=6?n-2:0},
 {heal:60+4*n},
 {ticks:200+10*n,damage:75+8*n},
-{ticks:60,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
-{ticks:160+10*n,damage:48+3*n}
+{ticks:60,radius:n>=6?100:72,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
+{ticks:160+10*n,damage:n>=6?48+3*n:32+4*n}
 ][i]
 }
 const buildPrices={wood:100,spike:200,tower:2000,tower2:3600,wall3:600,tower3:6000}
@@ -261,10 +261,13 @@ let a=p.i*Math.PI/2
 p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
 p.recall=s.w;pulse(p)
 p.shield=Math.round(p.maxHp*stats.shield);p.shieldTicks=stats.ticks
-}else if(skill===1)s.frost+=stats.ticks
+}else if(skill===1){
+ s.frost+=stats.ticks
+ if(stats.damage)s.magic.push({skill,owner:p.id,t:stats.ticks,total:stats.ticks,damage:stats.damage})
+}
 else if(skill===2){
 for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+stats.heal);if(ally!==p)pulse(ally)}
-}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,strikes:stats.strikes,damage:stats.damage,cd:0,a:0})
+}else s.magic.push({skill,elite:p.level>=7,radius:stats.radius,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,strikes:stats.strikes,damage:stats.damage,cd:0,a:0})
 }
 function magicTick(){
 for(let p of s.p)if(p.bot&&p.hp&&p.usedWave!==s.w){
@@ -274,24 +277,29 @@ if([danger&&p.hp<40,!s.frost&&(boss||s.z.length>=6),s.p.some(o=>o.hp>0&&o.hp<=40
 for(let m of s.magic){
 if(m.fx)continue
 let live=s.z.filter(z=>z.h>0)
+if(m.skill===1){
+ if((m.total-m.t+1)%10===0)for(let z of live)hit(z,m.damage,m.owner)
+ continue
+}
 if(m.skill===4){
 if(m.t%(m.total/m.strikes)===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
-for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)hit(z,m.damage,m.owner)
-s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true})
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=m.radius)hit(z,m.damage,m.owner)
+s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true,radius:m.radius,elite:m.elite})
 }
 continue
 }
 let rabbit=m.skill===3,target,range=rabbit?Infinity:440
 for(let z of live){let d=dist(m,z);if(d<range){target=z;range=d}}
-// Rabbit advances seven tenths of a tick per tick. Carry overshoot on consecutive attacks.
-if(m.cd>0)m.cd-=rabbit?7:1
+// Keep fractional cooldown credit when the final three seconds start.
+let burning=rabbit&&m.t<=60
+if(m.cd>0)m.cd-=rabbit?(burning?10.5:7):1
 else m.cd=0
 if(!target)continue
 m.a=Math.atan2(target.y-m.y,target.x-m.x)
 if(rabbit&&range>38){
-let step=Math.min(11,range-32)
+let step=Math.min(burning?16.5:11,range-32)
 m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
 }else if(m.cd<=0){
 hit(target,m.damage,m.owner);m.cd+=rabbit?90:4
@@ -895,14 +903,15 @@ $('#refillClose').textContent=tr('Later','나중에')
 
 const abilities=[
 ['Recall','귀환','Recall to base with a 30% max HP shield for 10–19s','귀환 후 최대 체력 30% 보호막 · 10~19초'],
-['Deep Freeze','빙결','Slow all enemies by 50% for 5s','5초간 모든 적의 행동 속도 50% 감소'],
+['Deep Freeze','빙결','Slow all by 50% · Lv.7 blizzard','전체 적 50% 둔화 · Lv.7 눈보라 피해'],
 ['Bloom','새싹 치유','Restore 60 HP to each surviving ally','자신과 살아 있는 팀원 모두 체력 60 회복'],
-['Bunny Guard','토끼 전사','Call a rabbit warrior for 10s','10초간 적을 추격하는 토끼 전사 소환'],
-['Thunderstorm','낙뢰','2–6 random area strikes in 3s','3초간 전장의 무작위 적에게 광역 낙뢰 2~6회'],
-['Star Cannon','별빛 포탑','Summon a star turret here for 8s','현재 위치에 8초간 별빛 포탑 소환']]
+['Bunny Guard','토끼 전사','Last 3s: 1.5× speed · Lv.7 armor','마지막 3초 이속·공속 1.5배 · Lv.7 갑옷'],
+['Thunderstorm','낙뢰','2–6 strikes · Lv.7 wider lightning','낙뢰 2~6회 · Lv.7 범위 확대'],
+['Star Cannon','별빛 포탑','Star turret · Lv.7 twin cannon','별빛 포탑 소환 · Lv.7 쌍포 강화']]
 function abilityName(i){return tr(...abilities[i].slice(0,2))}
 function scaledInfo(p){
 let u=skillStats(p.skin,p.level),seconds=(u.ticks/20)+tr('s','초')
+if(p.level>=7&&p.skin===1)return tr('Blizzard ','눈보라 ')+u.damage+tr(' / 0.5s · ',' 피해 / 0.5초 · ')+seconds
 return [tr('Shield ','보호막 ')+(p.shield||Math.round(p.maxHp*u.shield))+' · '+seconds,tr('Slow 50% · ','둔화 50% · ')+seconds,tr('Team HP +','팀 체력 +')+u.heal,seconds+' · '+u.damage+tr(' DMG',' 피해'),u.damage+' × '+u.strikes,seconds+' · '+u.damage+tr(' DMG',' 피해')][p.skin]
 }
 function abilityHUD(p){
@@ -927,7 +936,7 @@ label(122,525,scaledInfo(p),'#deefff')
 if(p.levelFlash)label(122,471,tr('LEVEL UP!','레벨 업!')+'  Lv. '+p.level,'#ffe08b')
 rect(12,529,220,34,'#0b1829ed');rect(12,529,3,34,color)
 rect(21,534,24,24,ready?color:'#526279')
-label(33,552,'F');label(103,551,abilityName(p.skin),color);label(193,551,status,ready?'#89ffcc':'#becbd8')
+label(33,552,'F');label(103,551,(p.level>=7&&[1,3,4,5].includes(p.skin)?'★ ':'')+abilityName(p.skin),color);label(193,551,status,ready?'#89ffcc':'#becbd8')
 if(s.frost>0){rect(13,119,152,23,'#153657ed');label(89,136,tr('Freeze ','빙결 ')+(s.frost/20).toFixed(1)+'s','#a6ecff')}
 c.restore()
 }
@@ -937,14 +946,47 @@ if(s.frost>0){
 rect(cx,cy,960,576,'#63caff14')
 for(let z of s.z)oval(z.x,z.y+10,24,9,'#8eeaff75')
 }
+let storm=s.magic.find(m=>m.skill===1&&!m.fx)
+if(storm){
+ let time=storm.total-storm.t+fraction
+ c.save();c.translate(cx,cy)
+ rect(0,0,960,576,'#64cdfb17')
+ for(let j=0;j<130;j++){
+  let speed=4+j%5,x=1010-(j*149+time*speed*1.9)%1060,y=(j*223+time*speed)%610-16
+  if(j%5){
+   poly('#d4faff88',x,y,x+speed*2,y-speed,x+1,y+2)
+  }else{
+   rect(x-4,y-1,9,3,'#f1ffff');rect(x-1,y-4,3,9,'#f1ffff')
+  }
+ }
+ c.restore()
+}
 for(let m of s.magic){
+if(m.skill===1&&!m.fx)continue
 let {x,y,skill,t}=m,col=roster[skill][1]
 c.save()
 if(m.fx){
 c.globalAlpha=Math.min(1,t/6)
-c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.ellipse(x,y,m.bolt?72:57-t*2,m.bolt?72:32-t,0,0,7);c.stroke()
+c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.ellipse(x,y,m.bolt?m.radius:57-t*2,m.bolt?m.radius:32-t,0,0,7);c.stroke()
 if(m.bolt){
-oval(x,y,72,72,'#ffe58033')
+oval(x,y,m.radius,m.radius,m.elite?'#cb63ff52':'#ffe58033')
+if(m.elite){
+ c.save();c.translate(x,y)
+ for(let side of [-1,1]){
+  for(let w of [12,3]){
+   c.lineWidth=w;c.strokeStyle=w===12?'#9452ffb3':'#afffff'
+   c.beginPath();c.moveTo(0,0)
+   for(let j=1;j<=14;j++)c.lineTo(side*(j*8+(j%2?28:-5)),-j*49)
+   c.stroke()
+  }
+ }
+ for(let j=0;j<16;j++){
+  c.rotate(Math.PI/8);let d=100-t*6
+  poly(j%2?'#fffAC0':'#c8fffe',d-24,0,d,-4,d+9,0,d,4)
+  spark(d,0,j)
+ }
+ c.restore()
+}
 for(let w of [10,4]){
 c.strokeStyle=w===10?'#ffbe38':'#fffbd1';c.lineWidth=w;c.beginPath();c.moveTo(x,y)
 for(let j=1;j<=16;j++)c.lineTo(x+(j%2?22:-8),y-j*42)
@@ -957,9 +999,22 @@ if(m.flash&&skill!==3){
 c.strokeStyle=col;c.lineWidth=6;c.beginPath();c.moveTo(x,y-12);c.lineTo(m.tx,m.ty);c.stroke()
 c.strokeStyle='#ffffff';c.lineWidth=2;c.stroke()}
 if(skill===3){
-let h=y-10-Math.abs(Math.sin(t*.35))*5
+let burn=t<=60,h=y-10-Math.abs(Math.sin(t*(burn?.53:.35)))*5
+if(burn){
+ oval(x,y+9,29,10,'#ff5a2588')
+ for(let j=-4;j<=4;j++){
+  let u=x+6*j,v=22+15*Math.sin((t-fraction)*.65+j*7)+Math.abs(j)*3
+  poly('#ff451be6',u-6,y+10,u+4,y-v,u+7,y+10)
+  poly('#ffce37',u-4,y+10,u+2,y-v*.72,u+5,y+10)
+  rect(u,y-v-6,3,4,'#ffeb7c')
+ }
+}
 sprite(x,h,'..aa....aa../.abba..abba./.acba..abca./.acbaaaabca./.abbbbbbbba./abbbbbbbbbba/ababbdbbabba/abbcbbbbcbba/.abbbbbbbba./..acccccca../..aeebbeea../..aeebbeea../.abba..abba.',{a:'#302442',b:'#fff6ec',c:'#ff8fbb',d:'#ae456a',e:'#746196'},3)
-let age=(90-m.cd)/7+fraction
+if(m.elite){
+ sprite(x,h,'............ /............ /...g....g.../..gggggggg../..avvggvva../............ /............ /............ /.gg......gg./gvvg.gg.gvvg/.agvvvvvvga./..agggggga..'.replaceAll(' ',''),{a:'#382848',v:'#814dc7',g:'#ffcf57'},3)
+ rect(x-2,h-7,4,4,'#adffff')
+}
+let age=(90-m.cd)/7+fraction*(burn?1.5:1)
 let push=m.cd>0?Math.max(0,1-Math.max(0,age-1)/4):0
 let wind=m.cd>0&&m.cd<22?Math.max(0,1-Math.abs(m.cd-9)/13):0
 c.save();c.translate(x,h+7);c.rotate(push>0?m.stabAngle:m.a)
@@ -968,8 +1023,9 @@ rect(5,-4,grip,8,'#302442');rect(6,-2,grip,4,'#ffbed4')
 c.translate(grip,0)
 rect(-5,-3,20,6,'#442642');rect(-4,-1,18,2,'#e39168')
 rect(-2,-4,7,8,'#fff4ef')
+if(m.elite)c.scale(1.22,1.28)
 poly('#39213f',9,-8,14,-10,19,-5,23,0,19,5,14,10,9,8,12,0)
-poly('#ff96be',11,-7,14,-8,18,-4,21,0,18,4,14,8,11,7,14,0)
+poly(burn?'#ff7429':m.elite?'#ffd058':'#ff96be',11,-7,14,-8,18,-4,21,0,18,4,14,8,11,7,14,0)
 poly('#fff6cc',14,-3,21,0,14,3)
 if(push>0){
  c.globalAlpha=push
@@ -979,7 +1035,24 @@ if(push>0){
 c.restore()
 }else{
 sprite(x,y-10,'.....dd...../....dbbd..../...dbccbd.../..dbccccbd../...dbccbd.../....dbbd..../..aaaddaaa../.aeeabb aeea./aeeebbbbeeea/abbbbaabbbba/aaaaaaaaaaaa'.replace(' ',''),{a:'#241944',b:'#b594ff',c:'#f4ffff',d:'#84f7ff',e:'#6950b9'},4)
+if(m.elite){
+ for(let j of [-1,1]){
+  poly('#7d51cc',x+12*j,y+5,x+34*j,y-28,x+28*j,y+7)
+  poly('#ffce66',x+16*j,y+3,x+34*j,y-28,x+23*j,y+3)
+  spark(x+32*j,y-28,j)
+ }
+ c.save();c.translate(x,y-12);c.rotate(m.a)
+ for(let j of [-7,7]){
+  rect(3,j-5,34,10,'#35205e');rect(5,j-3,30,6,'#b889fe')
+  rect(28,j-4,6,8,'#ffdb68');rect(7,j-1,30,2,'#adffff')
+  if(m.flash)spark(39,j,j)
+ }
+ c.restore()
+ oval(x,y-12,13,13,'#342449')
+ for(let j of [0,1]){let r=j?7:12;poly(j?'#ffffff':'#ffca57',x-r,y-12,x-3,y-15,x,y-12-r,x+3,y-15,x+r,y-12,x+3,y-9,x,y-12+r,x-3,y-9)}
+}else{
 c.save();c.translate(x,y-12);c.rotate(m.a);rect(0,-5,31,10,'#41245f');rect(0,-2,34,4,'#affaff');c.restore()
+}
 }
 bar(x,y+21,t/m.total,34)
 }
@@ -2150,7 +2223,7 @@ for(let m of s.magic){
  if(s.p.some(p=>Math.abs(p.x-x)<61&&Math.abs(p.y-m.y)<40))y-=46
  y=Math.max(cy+3,y)
  rect(x-20,y,40,19,'#09192df2');rect(x-20,y,3,19,color)
- label(x+1,y+15,seconds+tr('s','초'),color)
+ label(x+1,y+15,(m.skill===3&&seconds<=3?'♨':'')+seconds+tr('s','초'),color)
 }
 if(build&&overMap)placement()
 c.restore()

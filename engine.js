@@ -71,11 +71,11 @@ function skillStats(i,level=1){
 let n=Math.min(10,Math.max(1,level))-1
 return [
 {ticks:200+20*n,shield:0.30},
-{ticks:100+10*n},
+{ticks:100+10*n,damage:n>=6?n-2:0},
 {heal:60+4*n},
 {ticks:200+10*n,damage:75+8*n},
-{ticks:60,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
-{ticks:160+10*n,damage:48+3*n}
+{ticks:60,radius:n>=6?100:72,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
+{ticks:160+10*n,damage:n>=6?48+3*n:32+4*n}
 ][i]
 }
 const buildPrices={wood:100,spike:200,tower:2000,tower2:3600,wall3:600,tower3:6000}
@@ -141,10 +141,13 @@ let a=p.i*Math.PI/2
 p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
 p.recall=s.w;pulse(p)
 p.shield=Math.round(p.maxHp*stats.shield);p.shieldTicks=stats.ticks
-}else if(skill===1)s.frost+=stats.ticks
+}else if(skill===1){
+ s.frost+=stats.ticks
+ if(stats.damage)s.magic.push({skill,owner:p.id,t:stats.ticks,total:stats.ticks,damage:stats.damage})
+}
 else if(skill===2){
 for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+stats.heal);if(ally!==p)pulse(ally)}
-}else s.magic.push({skill,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,strikes:stats.strikes,damage:stats.damage,cd:0,a:0})
+}else s.magic.push({skill,elite:p.level>=7,radius:stats.radius,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,strikes:stats.strikes,damage:stats.damage,cd:0,a:0})
 }
 function magicTick(){
 for(let p of s.p)if(p.bot&&p.hp&&p.usedWave!==s.w){
@@ -154,24 +157,29 @@ if([danger&&p.hp<40,!s.frost&&(boss||s.z.length>=6),s.p.some(o=>o.hp>0&&o.hp<=40
 for(let m of s.magic){
 if(m.fx)continue
 let live=s.z.filter(z=>z.h>0)
+if(m.skill===1){
+ if((m.total-m.t+1)%10===0)for(let z of live)hit(z,m.damage,m.owner)
+ continue
+}
 if(m.skill===4){
 if(m.t%(m.total/m.strikes)===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
-for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=72)hit(z,m.damage,m.owner)
-s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true})
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=m.radius)hit(z,m.damage,m.owner)
+s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true,radius:m.radius,elite:m.elite})
 }
 continue
 }
 let rabbit=m.skill===3,target,range=rabbit?Infinity:440
 for(let z of live){let d=dist(m,z);if(d<range){target=z;range=d}}
-// Rabbit advances seven tenths of a tick per tick. Carry overshoot on consecutive attacks.
-if(m.cd>0)m.cd-=rabbit?7:1
+// Keep fractional cooldown credit when the final three seconds start.
+let burning=rabbit&&m.t<=60
+if(m.cd>0)m.cd-=rabbit?(burning?10.5:7):1
 else m.cd=0
 if(!target)continue
 m.a=Math.atan2(target.y-m.y,target.x-m.x)
 if(rabbit&&range>38){
-let step=Math.min(11,range-32)
+let step=Math.min(burning?16.5:11,range-32)
 m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
 }else if(m.cd<=0){
 hit(target,m.damage,m.owner);m.cd+=rabbit?90:4
