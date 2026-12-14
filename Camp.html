@@ -99,8 +99,8 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <dialog id="sale"><h2 id="saleName"></h2><p id="salePrice"></p><button id="saleYes" onclick="finishSale(true)"></button><button id="saleNo" onclick="finishSale(false)"></button></dialog>
 <div id="speedPanel" hidden role="group" aria-label="Game controls"><div id="rates" hidden style="align-items:center;gap:4px"><span id="rateLabel">TEST MODE</span>
 <button id="rate1" title="V · 1×" aria-keyshortcuts="V" onclick="setRate(1)">1×</button>
-<button id="rate2" title="X · 2×" aria-keyshortcuts="X" onclick="setRate(2)">2×</button>
-<button id="rate3" title="C · 3×" aria-keyshortcuts="C" onclick="setRate(3)">3×</button></div><button id="pauseBtn" onclick="togglePause()" aria-keyshortcuts="P" title="Pause / Resume (P)">Ⅱ Pause</button></div>
+<button id="rate3" title="C · 3×" aria-keyshortcuts="C" onclick="setRate(3)">3×</button>
+<button id="rate5" title="X · 5×" aria-keyshortcuts="X" onclick="setRate(5)">5×</button></div><button id="pauseBtn" onclick="togglePause()" aria-keyshortcuts="P" title="Pause / Resume (P)">Ⅱ Pause</button></div>
 <div id="pauseCover" hidden><strong>PAUSED</strong><button class="go" onclick="togglePause()">▶ Resume　[P]</button></div>
 <div id="refill" hidden role="region"><span id="refillText" role="status"></span><button id="refillBuy" onclick="refill(true)"></button><button id="refillClose" onclick="closeRefill()"></button></div>
 <article><aside><div id="languages"><button id="langKo" onclick="setLanguage('ko')">한국어</button><button id="langEn" onclick="setLanguage('en')">English</button></div><small>✦　ZOMBIE WATCH　✦</small><h1>YP SURVIVAL DEFENSE</h1>
@@ -115,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V49</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V50</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -1038,10 +1038,10 @@ lastTime=now
 while(carry>=50){carry-=50;frame()}
 }
 function setRate(value){
-if(paused||!speedEnabled()||!(testing?[1,2,3]:[1,3]).includes(value))return
+if(paused||!speedEnabled()||!(testing?[1,3,5]:[1,3]).includes(value))return
 advanceTest(performance.now())
 rate=value
-for(let i=1;i<=3;i++)$('#rate'+i).setAttribute('aria-pressed',String(rate===i))
+for(let i of [1,3,5])$('#rate'+i).setAttribute('aria-pressed',String(rate===i))
 }
 $('#gateForm').onsubmit=e=>{
 e.preventDefault()
@@ -1071,7 +1071,7 @@ source?.close()
 g=game('',false,maps.camp,'ai',hardChoice);s=g.s;testing=false;mode='solo';$('#rates').hidden=!TEMP_AI_SPEED
 if(TEMP_AI_SPEED){
 $('#rateLabel').textContent=tr('AI SPEED','AI 배속')
-$('#rate2').hidden=true
+$('#rate5').hidden=true
 lastTime=performance.now();carry=0;setRate(1)
 }
 }
@@ -1251,7 +1251,7 @@ el.dataset.key=key
 let entries=[['WASD',tr('Move','이동')],['1–7',tr('Weapons','무기')],[tr('LMB','좌클릭'),tr('Attack','공격')],[tr('RMB','우클릭'),tr('Ping','핑')],['R',tr('Reload','재장전')],['Z',tr('Dash','대시')],['F',tr('Skill','스킬')]]
 if(prep)entries.push(['Enter',tr('Ready','준비 완료')])
 if(id==='me')entries.push(['P',tr('Pause','일시정지')])
-if(speedEnabled())entries.push([testing?'V X C':'V C',testing?'1× 2× 3×':'1× 3×'])
+if(speedEnabled())entries.push([testing?'V C X':'V C',testing?'1× 3× 5×':'1× 3×'])
 el.innerHTML='<span class="placeKey"><kbd>B</kbd>'+tr('Place selected','선택한 건물 설치')+'</span>'+entries.map(([k,v])=>'<span><kbd>'+k+'</kbd>'+v+'</span>').join('')
 }
 function pick(k){if(paused)return;closePing();build=build===k?'':k}
@@ -1269,7 +1269,7 @@ if(id&&(e.code==='Enter'||e.code==='NumpadEnter')&&s.phase==='prep'){
 }
 if(e.code==='KeyP'&&id==='me'){if(!e.repeat)togglePause();return}
 if(paused)return
-if(speedEnabled()&&(testing?['KeyV','KeyX','KeyC']:['KeyV','KeyC']).includes(e.code)){setRate({KeyV:1,KeyX:2,KeyC:3}[e.code]);return}
+if(speedEnabled()&&(testing?['KeyV','KeyX','KeyC']:['KeyV','KeyC']).includes(e.code)){setRate({KeyV:1,KeyX:5,KeyC:3}[e.code]);return}
 keys[e.code]=1;if(!e.repeat&&/^Key[WASD]$/.test(e.code))pushDirection();if(!id||e.repeat)return
 if(e.code==='KeyB'){if(!e.ctrlKey&&!e.metaKey&&!e.altKey)placeSelected();return}
 if(e.code==='KeyZ'){
