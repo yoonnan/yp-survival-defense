@@ -87,8 +87,8 @@ header button,footer button{padding:6px 8px;font-size:12px}
 
 #controls kbd{margin-right:2px}
 }
-#repair.recommend{background:#522e19;color:#fff3b2;border:2px solid #ffc446;box-shadow:0 0 10px #ffb53088;opacity:1}
-#repair.recommend:before{content:'';display:inline-block;vertical-align:middle;margin-right:8px;width:30px;height:22px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24'%3E%3Cpath fill='%23ffcb43' stroke='%23231710' stroke-width='1.6' stroke-linejoin='round' d='M6 9L12 2H17V5L15 8H29Q33 10 29 13H21L20 18L17 22H10L6 19Z'/%3E%3Cpath fill='%23fff7c3' d='M1 8H7V22H1Z'/%3E%3Cpath stroke='%23ad5915' stroke-width='1.6' d='M16 13H21M15 16H20M14 19H19'/%3E%3C/svg%3E")}
+#repair.recommend{position:relative;overflow:visible;margin-left:99px;background:#522e19;color:#fff3b2;border:2px solid #ffc446;box-shadow:0 0 10px #ffb53088;opacity:1}
+#repair.recommend:before{content:'';display:inline-block;position:absolute;right:calc(100% + 9px);top:50%;margin-top:-33px;pointer-events:none;width:90px;height:66px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 24'%3E%3Cpath fill='%23ffcb43' stroke='%23231710' stroke-width='1.6' stroke-linejoin='round' d='M6 9L12 2H17V5L15 8H29Q33 10 29 13H21L20 18L17 22H10L6 19Z'/%3E%3Cpath fill='%23fff7c3' d='M1 8H7V22H1Z'/%3E%3Cpath stroke='%23ad5915' stroke-width='1.6' d='M16 13H21M15 16H20M14 19H19'/%3E%3C/svg%3E")}
 @media(prefers-reduced-motion:no-preference){#repair.recommend:before{animation:pointRepair .55s ease-in-out infinite alternate}}
 @keyframes pointRepair{to{transform:translateX(5px)}}
 </style>
@@ -115,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V48</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V49</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -285,14 +285,17 @@ continue
 }
 let rabbit=m.skill===3,target,range=rabbit?Infinity:440
 for(let z of live){let d=dist(m,z);if(d<range){target=z;range=d}}
-if(m.cd>0)m.cd--
+// Rabbit advances seven tenths of a tick per tick. Carry overshoot on consecutive attacks.
+if(m.cd>0)m.cd-=rabbit?7:1
+else m.cd=0
 if(!target)continue
 m.a=Math.atan2(target.y-m.y,target.x-m.x)
 if(rabbit&&range>38){
 let step=Math.min(11,range-32)
 m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
-}else if(!m.cd){
-hit(target,m.damage,m.owner);m.cd=rabbit?9:4
+}else if(m.cd<=0){
+hit(target,m.damage,m.owner);m.cd+=rabbit?90:4
+if(rabbit)m.stabAngle=m.a
 m.tx=target.x;m.ty=target.y;m.flash=3
 }
 }
@@ -928,7 +931,7 @@ label(33,552,'F');label(103,551,abilityName(p.skin),color);label(193,551,status,
 if(s.frost>0){rect(13,119,152,23,'#153657ed');label(89,136,tr('Freeze ','빙결 ')+(s.frost/20).toFixed(1)+'s','#a6ecff')}
 c.restore()
 }
-function drawMagic(){
+function drawMagic(fraction){
 c.save()
 if(s.frost>0){
 rect(cx,cy,960,576,'#63caff14')
@@ -950,13 +953,30 @@ c.stroke()}
 else for(let j=0;j<8;j++){let a=j*.785+t*.08;rect(x+33*Math.cos(a),y-60+t*3+17*Math.sin(a),5,5,col)}
 }else if(skill!==4){
 oval(x,y+11,22,8,'#101b3088')
-if(m.flash){
+if(m.flash&&skill!==3){
 c.strokeStyle=col;c.lineWidth=6;c.beginPath();c.moveTo(x,y-12);c.lineTo(m.tx,m.ty);c.stroke()
 c.strokeStyle='#ffffff';c.lineWidth=2;c.stroke()}
 if(skill===3){
 let h=y-10-Math.abs(Math.sin(t*.35))*5
 sprite(x,h,'..aa....aa../.abba..abba./.acba..abca./.acbaaaabca./.abbbbbbbba./abbbbbbbbbba/ababbdbbabba/abbcbbbbcbba/.abbbbbbbba./..acccccca../..aeebbeea../..aeebbeea../.abba..abba.',{a:'#302442',b:'#fff6ec',c:'#ff8fbb',d:'#ae456a',e:'#746196'},3)
-c.save();c.translate(x,h+7);c.rotate(m.a);rect(10,-4,21,8,'#783a63');rect(14,-3,23,5,'#fff6cc');rect(14,-8,4,16,col);c.restore()
+let age=(90-m.cd)/7+fraction
+let push=m.cd>0?Math.max(0,1-Math.max(0,age-1)/4):0
+let wind=m.cd>0&&m.cd<22?Math.max(0,1-Math.abs(m.cd-9)/13):0
+c.save();c.translate(x,h+7);c.rotate(push>0?m.stabAngle:m.a)
+let grip=10+15*push-5*wind
+rect(5,-4,grip,8,'#302442');rect(6,-2,grip,4,'#ffbed4')
+c.translate(grip,0)
+rect(-5,-3,20,6,'#442642');rect(-4,-1,18,2,'#e39168')
+rect(-2,-4,7,8,'#fff4ef')
+poly('#39213f',9,-8,14,-10,19,-5,23,0,19,5,14,10,9,8,12,0)
+poly('#ff96be',11,-7,14,-8,18,-4,21,0,18,4,14,8,11,7,14,0)
+poly('#fff6cc',14,-3,21,0,14,3)
+if(push>0){
+ c.globalAlpha=push
+ for(let side of [-1,1])rect(-13,side*6,17,2,'#ffd1e6')
+ spark(22,0,0)
+}
+c.restore()
 }else{
 sprite(x,y-10,'.....dd...../....dbbd..../...dbccbd.../..dbccccbd../...dbccbd.../....dbbd..../..aaaddaaa../.aeeabb aeea./aeeebbbbeeea/abbbbaabbbba/aaaaaaaaaaaa'.replace(' ',''),{a:'#241944',b:'#b594ff',c:'#f4ffff',d:'#84f7ff',e:'#6950b9'},4)
 c.save();c.translate(x,y-12);c.rotate(m.a);rect(0,-5,31,10,'#41245f');rect(0,-2,34,4,'#affaff');c.restore()
@@ -2055,7 +2075,7 @@ if(s.guardian)oval(x,y,35,33,'#ffe98344')
 bar(x,y-(b.k==='spike'||b.k==='wall3'?42:31),b.h/(b.k==='wall3'?650:b.lv===3?550:b.lv===2?350:200))}
 if(!id)for(let i=0;i<10;i++)actor(X+(i%2?1:-1)*(245+i*16),Y-200+i*44,0,true)
 for(let z of s.z){oval(z.x+6,z.y+16,25,9,'#13233677');monster(z,fraction);if(s.guardian)label(z.x,z.y-42,'✦ · ✦','#ffdf61')}
-drawMagic()
+drawMagic(fraction)
 for(let p of s.p)if(p.trail){
 let {x,y,tx,ty,t}=p.trail
 c.save();c.globalAlpha=t/6
@@ -2123,6 +2143,15 @@ if(me.load){rect(x-43,y-38,86,22,'#091a2cf0');label(x,y-22,tr('RELOAD','재장�
 rect(x-43,y+5,86*(1-me.load/arms[me.gun][4]),3,'#ffca57')}
 }
 paintEffects()
+for(let m of s.magic){
+ if(m.fx||![3,5].includes(m.skill)||m.t<=0)continue
+ let seconds=Math.ceil(m.t/20),color=seconds<=3?'#ffb068':roster[m.skill][1]
+ let x=m.x,y=m.y-51
+ if(s.p.some(p=>Math.abs(p.x-x)<61&&Math.abs(p.y-m.y)<40))y-=46
+ y=Math.max(cy+3,y)
+ rect(x-20,y,40,19,'#09192df2');rect(x-20,y,3,19,color)
+ label(x+1,y+15,seconds+tr('s','초'),color)
+}
 if(build&&overMap)placement()
 c.restore()
 if(!id)return

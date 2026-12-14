@@ -165,14 +165,17 @@ continue
 }
 let rabbit=m.skill===3,target,range=rabbit?Infinity:440
 for(let z of live){let d=dist(m,z);if(d<range){target=z;range=d}}
-if(m.cd>0)m.cd--
+// Rabbit advances seven tenths of a tick per tick. Carry overshoot on consecutive attacks.
+if(m.cd>0)m.cd-=rabbit?7:1
+else m.cd=0
 if(!target)continue
 m.a=Math.atan2(target.y-m.y,target.x-m.x)
 if(rabbit&&range>38){
 let step=Math.min(11,range-32)
 m.x+=step*Math.cos(m.a);m.y+=step*Math.sin(m.a)
-}else if(!m.cd){
-hit(target,m.damage,m.owner);m.cd=rabbit?9:4
+}else if(m.cd<=0){
+hit(target,m.damage,m.owner);m.cd+=rabbit?90:4
+if(rabbit)m.stabAngle=m.a
 m.tx=target.x;m.ty=target.y;m.flash=3
 }
 }
