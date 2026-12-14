@@ -59,8 +59,36 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 #modeHint{display:block;margin:5px auto 9px;color:#ffdb9d}
 #shop .elite{border-color:#ffb74e;color:#ffe791}
 @media(min-width:920px){#shop.hard{grid-template-columns:repeat(7,minmax(0,1fr))}#shop.hard button{font-size:12px;padding:5px 2px}}
+header{flex-wrap:wrap;gap:6px}
+#wallet{display:flex;align-items:center;gap:8px;background:#302619;border:1px solid #cf913c;border-radius:8px;color:#ffe691;padding:5px 12px;font:900 19px/1.1 monospace;white-space:nowrap}
+#wallet:before{content:"";width:14px;height:14px;background:#ffcb39;border-radius:50%;border:2px solid #ffe58a;box-shadow:inset 2px -3px #c77a18,0 2px #80551c}
+#controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px 13px;border:1px solid #365263;border-radius:9px;padding:7px;margin:5px 0;background:#0c1e2d;color:#d1e0ec;font-size:12px}
+#controls span{white-space:nowrap}
+#controls kbd,#shop.building button:before{position:static;display:inline-block;font:bold 12px monospace;border:1px solid #597387;border-bottom-width:3px;padding:2px 5px;margin-right:4px;border-radius:5px;background:#253d51;color:#fff}
+#controls button{padding:4px 9px;margin:0;width:auto;font-size:12px;color:#9ff2de}
+#controls button.active,#shop.building button:before{color:#102532;background:#94efd7}
+#shop.building button:before{content:attr(data-key)}
+#shop.building{outline:2px solid #87edd4;border-radius:6px}
+#controls[hidden],#wallet[hidden]{display:none}
+@media(min-width:760px){
+main:has(article[hidden]) header strong{display:none}
+main:has(article[hidden]) header{font-size:12px;justify-content:flex-end}
+#hud{margin-right:auto}
+header button,footer button{padding:6px 8px;font-size:12px}
+#controls{gap:4px 9px;font-size:11px;padding:4px;margin:3px 0}
+#controls kbd{padding:2px 4px;font-size:11px}
+}
+@media(min-width:760px) and (max-height:850px){
+#rack button{padding:3px 1px;font-size:12px}
+#rack img{height:24px;margin-bottom:1px}
+#shop button{padding:5px 1px;font-size:12px}
+#tip{font-size:11px;margin:2px 0}
+#controls{gap:3px 6px}
+#controls button{padding:2px}
+#controls kbd{margin-right:2px}
+}
 </style>
-<main><header><strong>YP SURVIVAL DEFENSE</strong><span id="hud">OUTPOST / 21</span><button id="music" onclick="musicSwitch()">Music On</button><button id="sound" onclick="mute()">Sound On</button><button onclick="location.reload()">Lobby</button></header>
+<main><header><strong>YP SURVIVAL DEFENSE</strong><span id="hud">OUTPOST / 21</span><output id="wallet" hidden></output><button id="music" onclick="musicSwitch()">Music On</button><button id="sound" onclick="mute()">Sound On</button><button onclick="location.reload()">Lobby</button></header>
 <section><canvas width="960" height="576"></canvas>
 <div id="forgePanel" hidden role="dialog"><strong id="forgeTitle"></strong><div id="forgeStats"></div><div id="forgePerk"></div><button id="forgeYes" onclick="payForge()"></button><button id="forgeNo" onclick="closeForge()"></button></div>
 <div hidden id="netNotice" style="position:absolute;top:30%;left:50%;transform:translateX(-50%);background:#182238ef;border:2px solid #ffca69;padding:14px;color:#ffe27a;z-index:11"></div><div id="pingMenu" hidden><button id="dangerPing" onclick="signal('danger')"></button><button id="readyPing" onclick="signal('ready')"></button><button id="voicePing" style="background:#866123" onclick="signal('voice')">♪ 강동호!</button><button id="cancelPing" onclick="closePing()"></button></div>
@@ -83,9 +111,9 @@ html[lang=ko] body{font-family:Arial,'Malgun Gothic',sans-serif;word-break:keep-
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V44</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V45</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
-<span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
+<span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
 const dashTicks=100,dashDistance=144
 const blastRadius=114
@@ -99,6 +127,7 @@ return [tx,ty]
 }
 const forge={x:528,y:792,r:67}
 function inForge(p){return Math.hypot(p.x-forge.x,p.y-forge.y)<=forge.r}
+function attackSpeed(n){return (20+n)/20}
 function rank(p){return p.bag?.[p.gun]?.plus||0}
 function upgradeCost(n){return 120*(n+1)}
 function power(value,n){return Math.round(value*(10+n)/10)}
@@ -490,7 +519,18 @@ setDifficulty();s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.le
 for(let p of s.p){
 if(p.hp<=0)continue
 let i=p.gun,b=p.bag[i],[,,cap,,delay,cd,dmg,range]=arms[i]
-if(p.load&&!--p.load){let count=Math.min(cap-b.mag,b.res);b.res-=count;b.mag+=count}
+// Carry fractional ticks across continuous attacks, including automatic reloads.
+let speed=attackSpeed(rank(p)),carry=0
+if(p.cd>0){
+ let remaining=Math.round(p.cd*20)-Math.round(speed*20)
+ p.cd=Math.max(0,remaining/20)
+ carry=Math.min(0,remaining/20)
+}
+if(p.load>0){
+ p.load=(Math.round(p.load*20)-Math.round(speed*20))/20
+ if(p.load<=0){
+ carry=p.load;p.load=0
+ let count=Math.min(cap-b.mag,b.res);b.res-=count;b.mag+=count}}
 let {dx,dy,a,f}=p.u
 if(![dx,dy,a].every(Number.isFinite))continue
 let n=Math.max(1,Math.hypot(dx,dy));if(p.chill>0){p.chill--;n*=1.6}
@@ -517,21 +557,21 @@ for(let z of s.z)if(z.h>0&&dist(z,center)<=48)hit(z,Math.round(power(dmg,rank(p)
 }}
 if(v.age>=v.duration)p.thrust=null
 }
-if(--p.cd>0||!f||p.load||s.phase!=='fight')continue
+if(p.cd>0||!f||p.load||s.phase!=='fight')continue
 if(cap&&!b.mag){if(b.res)p.load=delay;continue}
 if(cap)b.mag--
-p.cd=cd;p.seq++
-if(!cap){p.thrust={angle:a,age:0,impact:i?5:3,duration:i?13:7};continue}
+p.cd=cd+carry;p.seq++
+if(!cap){p.thrust={angle:a,age:0,impact:Math.ceil((i?5:3)/speed),duration:Math.min(Math.floor(p.cd),Math.ceil((i?13:7)/speed))};continue}
 if(i===6){
 let {tx,ty}=p.u
 if(!Number.isFinite(tx)||!Number.isFinite(ty)){tx=p.x+500*Math.cos(a);ty=p.y+500*Math.sin(a)}
 ;[tx,ty]=landing(p,tx,ty)
 let ticks=10+Math.min(20,Math.round(Math.hypot(tx-p.x,ty-p.y)/25))
 s.rockets.push({owner:p.id,damage:power(dmg,rank(p)),glow:rank(p)>=7,x:p.x,y:p.y,tx,ty,age:0,ticks})
-if(!b.mag&&b.res)p.load=delay
+if(!b.mag&&b.res)p.load=delay+carry
 continue}
 traceShot(p,a,s.z,s.shots,hit)
-if(cap&&!b.mag&&b.res)p.load=delay
+if(cap&&!b.mag&&b.res)p.load=delay+carry
 }
 if(s.phase!=='fight')return
 s.pits=s.pits.filter(z=>{
@@ -1164,15 +1204,37 @@ if(!ok){c.beginPath();for(let dir of [-1,1]){c.moveTo(x-12,y-dir*12);c.lineTo(x+
 c.restore()
 }
 
+let buildMode=false
+const buildKeys=['wood','spike','tower','tower2','wall3','tower3','sell']
+function toggleBuild(){
+if(paused||s.phase!=='prep'||!id)return
+closePing();closeForge();build='';buildMode=!buildMode
+}
+function controls(prep){
+let el=$('#controls'),key=[ko,prep,buildMode,s.hard,id==='me',testing,s.aiMode].join()
+if(el.dataset.key===key)return
+el.dataset.key=key
+let entries=[['WASD',tr('Move','이동')],['1–7',tr('Weapons','무기')],[tr('LMB','좌클릭'),tr('Attack','공격')],[tr('RMB','우클릭'),tr('Ping','핑')],['R',tr('Reload','재장전')],['Z',tr('Dash','대시')],['F',tr('Skill','스킬')],['E',tr('Forge ↙','7시 강화')]]
+if(buildMode)entries=[['WASD',tr('Move','이동')],[s.hard?'1–7':'1–5',tr('Choose structure or sell','건물 선택 · 판매')],[tr('LMB','좌클릭'),tr('Place / sell','설치 · 판매')],[tr('RMB','우클릭'),tr('Cancel','취소')],['Esc',tr('Exit','종료')]]
+if(id==='me')entries.push(['P',tr('Pause','일시정지')])
+if(speedEnabled())entries.push([testing?'V X C':'V C',testing?'1× 2× 3×':'1× 3×'])
+el.innerHTML='<button type="button" onclick="toggleBuild()" class="'+(buildMode?'active':'')+'" '+(prep?'':'disabled')+'><kbd>B</kbd>'+(buildMode?tr('Exit build','건설 종료'):prep?tr('Build','건설'):tr('Build in prep','정비 중 건설'))+'</button>'+entries.map(([k,v])=>'<span><kbd>'+k+'</kbd>'+v+'</span>').join('')
+}
 function pick(k){if(paused)return;closePing();build=build===k?'':k}
 onkeydown=e=>{if($('#sale').open)return
-if(e.code==='Escape'){closePing();closeForge()}
+if(e.code==='Escape'){buildMode=false;closePing();closeForge()}
 if(e.code==='KeyE'&&!e.repeat){forgeDismiss='';return}
 if(pending>=0||$('#gate').open)return
 if(e.code==='KeyP'&&id==='me'){if(!e.repeat)togglePause();return}
 if(paused)return
 if(speedEnabled()&&(testing?['KeyV','KeyX','KeyC']:['KeyV','KeyC']).includes(e.code)){setRate({KeyV:1,KeyX:2,KeyC:3}[e.code]);return}
 keys[e.code]=1;if(!e.repeat&&/^Key[WASD]$/.test(e.code))pushDirection();if(!id||e.repeat)return
+if(e.code==='KeyB'){toggleBuild();return}
+if(buildMode&&/^(Digit|Numpad)[1-7]$/.test(e.code)){
+let button=[...$('#shop').children].filter(b=>!b.hidden)[Number(e.code.slice(-1))-1]
+if(button&&!button.disabled)button.click()
+return
+}
 if(e.code==='KeyZ'){
 e.preventDefault()
 let p=s.p.find(o=>o.id===id)
@@ -1204,6 +1266,7 @@ if(e.button===2){
 e.preventDefault()
 fire=tap=false
 if(build){build='';return}
+if(buildMode){buildMode=false;return}
 if(!['prep','fight'].includes(s.phase))return
 pingPoint={x:mx+cx,y:my+cy}
 let menu=$('#pingMenu');menu.hidden=false
@@ -1834,6 +1897,7 @@ let cost=upgradeCost(n),d=arms[i][6]
 forgeOffer={key,i,n};el.hidden=false
 $('#forgeTitle').textContent=gunName(i)+' +'+n+(n===10?' · MAX':tr('  →  +','  →  +')+(n+1)+tr('  Upgrade?','  강화할까요?'))
 $('#forgeStats').textContent=tr('Damage ','피해량 ')+power(d,n)+(n<10?' → '+power(d,n+1):'')+'  ·  '+p.g+'G'
+$('#forgeStats').textContent+=tr(' · Speed ',' · 공속 ')+attackSpeed(n).toFixed(2)+'×'+(n<10?' → '+attackSpeed(n+1).toFixed(2)+'×':'')
 $('#forgePerk').textContent=i<2?tr('+7  Fire splash · 60%','+7  화염 범위 피해 60%'):tr('+7  Flame & sparkling shots','+7  화염과 반짝이는 탄환')
 let yes=$('#forgeYes')
 yes.hidden=n===10;yes.disabled=p.g<cost||!!p.thrust
@@ -2170,12 +2234,17 @@ if(last[id]!==p.seq&&p.seq)pop(p.gun)
 last[id]=p.seq
 if(p.load&&!loading)reloadSound()
 loading=!!p.load
+if(!prep)buildMode=false
+$('#wallet').hidden=wait
+$('#wallet').textContent=p.g.toLocaleString('en-US')+' G'
+$('#controls').hidden=wait||end
+if(!wait&&!end)controls(prep)
 if(!prep||p.g<(buildPrices[build]||0))build=''
-$('#hud').textContent=ko?(wait?(s.open?'랜덤 입장':'초대코드 '+s.code)+'　'+s.p.length+'/4':'라운드 '+s.w+'/30　'+s.party+'인　기지 '+Math.max(0,s.hp)+'　'+p.g+'G　'+(prep?s.waveSize+'마리 · '+(s.aiMode?'팀 ':'')+s.rules.gold+'–'+(10*s.rules.gold)+'G':end?'종료':'좀비 '+(s.left+s.z.length+s.pits.length))):wait?(s.open?'Quick Match':'Room Code '+s.code)+'　'+s.p.length+'/4':'WAVE '+s.w+'/30　'+s.party+'P　 Base '+Math.max(0,s.hp)+'　 '+p.g+'G　 '+(prep?s.waveSize+' foes · '+(s.aiMode?'Team ':'')+s.rules.gold+'–'+(10*s.rules.gold)+'G':end?'End':'Zombies '+(s.left+s.z.length+s.pits.length))
+$('#hud').textContent=ko?(wait?(s.open?'랜덤 입장':'초대코드 '+s.code)+'　'+s.p.length+'/4':'라운드 '+s.w+'/30　'+s.party+'인　기지 '+Math.max(0,s.hp)+'　'+(prep?s.waveSize+'마리 · '+(s.aiMode?'팀 ':'')+s.rules.gold+'–'+(10*s.rules.gold)+'G':end?'종료':'좀비 '+(s.left+s.z.length+s.pits.length))):wait?(s.open?'Quick Match':'Room Code '+s.code)+'　'+s.p.length+'/4':'WAVE '+s.w+'/30　'+s.party+'P　 Base '+Math.max(0,s.hp)+'　 '+(prep?s.waveSize+' foes · '+(s.aiMode?'Team ':'')+s.rules.gold+'–'+(10*s.rules.gold)+'G':end?'End':'Zombies '+(s.left+s.z.length+s.pits.length))
 $('#hud').textContent=(s.hard?tr('HARD','하드'):tr('NORMAL','노말'))+' · '+$('#hud').textContent
 if(prep&&s.rules?.soloBonus)$('#hud').textContent+=tr(' · Solo +20%',' · 솔로 +20%')
 if(token&&(!wait||s.open))$('#hud').textContent+=' · #'+s.code
-$('footer').hidden=end;$('#rack').hidden=wait||end;if(pending>=0&&(end||!p.hp||(!prep&&!$('#confirmBuy').disabled)))dismiss()
+$('footer').hidden=end;$('#rack').hidden=wait||end||buildMode;if(pending>=0&&(end||!p.hp||(!prep&&!$('#confirmBuy').disabled)))dismiss()
 $('#shop').hidden=$('#repair').hidden=!prep;$('#repair').disabled=s.hp>=500||p.g<100;$('#ok').hidden=!(prep||wait&&s.p[0]===p)
 $('#ok').textContent=ko?(wait?'시작':p.ready?'준비 취소':'준비 완료'):wait?'Start':p.ready?'Cancel':'Ready'
 let [name,,cap,price]=arms[p.gun],b=p.bag[p.gun]
@@ -2192,16 +2261,17 @@ let line=s.p.filter(v=>v.bot).map(v=>v.name+' · '+v.g+'G · '+gunName(v.gun)+(v
 if(info.textContent!==line)info.textContent=line
 }
 let debut=types.find(t=>t[1]===s.w)
-$('#tip').textContent=build==='sell'?tr('Click your structure to check the refund · Right click to cancel','본인 건물 클릭 시 판매 금액 확인 · 우클릭 취소'):s.aiMode&&s.w===1&&!build?tr('Sword only in wave 1 · Kill gold is shared equally','첫 라운드는 기본 검만 사용 · 처치 골드는 팀원끼리 균등 분배') :ko?(prep&&debut&&!build?'라운드 '+s.w+'  •  새 적 등장  '+(s.w===20?'래비저 + 골리앗':enemyNames[types.indexOf(debut)]):build?'클릭 설치 · 우클릭 취소 · 기지 중심과 맵 가장자리에는 설치할 수 없어요':!p.hp?'다음 라운드에 부활합니다':'WASD 이동　·　왼쪽 클릭 공격　·　R 재장전　·　무기 구매는 정비 중에만 가능'):prep&&debut&&!build?'WAVE '+s.w+'  •  NEW ENEMY: '+(s.w===20?'RAVAGER + GOLIATH':debut[0].toUpperCase())+'':build?'Click to place · Right-click to cancel · Keep clear of the base and map edges':!p.hp?'Respawning next wave':'WASD Move　·　Left Click Attack　·　R Reload　·　Buy weapons during prep'
+$('#tip').textContent=build==='sell'?tr('Click your structure to check the refund · Right click to cancel','본인 건물 클릭 시 판매 금액 확인 · 우클릭 취소'):s.aiMode&&s.w===1&&!build?tr('Sword only in wave 1 · Kill gold is shared equally','첫 라운드는 기본 검만 사용 · 처치 골드는 팀원끼리 균등 분배') :ko?(prep&&debut&&!build?'라운드 '+s.w+'  •  새 적 등장  '+(s.w===20?'래비저 + 골리앗':enemyNames[types.indexOf(debut)]):build?'클릭 설치 · 우클릭 취소 · 기지 중심과 맵 가장자리에는 설치할 수 없어요':!p.hp?'다음 라운드에 부활합니다':'무기는 정비 중에 구매할 수 있어요'):prep&&debut&&!build?'WAVE '+s.w+'  •  NEW ENEMY: '+(s.w===20?'RAVAGER + GOLIATH':debut[0].toUpperCase())+'':build?'Click to place · Right-click to cancel · Keep clear of the base and map edges':!p.hp?'Respawning next wave':'Buy weapons during prep'
 buttons.forEach((btn,i)=>{
 let [n,cost,size]=arms[i],a=p.bag[i],active=i===p.gun
 let html='<kbd>'+(i+1)+'</kbd>'+icons[i]+gunName(i)+(a?.plus?' +'+a.plus:'')+'<span>'+(a?(active?tr('EQUIPPED','장착 중'):tr('Owned','보유')):(size?size+tr(' rounds','발'):tr('Melee','근접'))+' · '+cost+'G')+'</span>'
 if(btn.rendered!==html){btn.innerHTML=html;btn.rendered=html}
 btn.disabled=!p.hp;btn.classList.toggle('on',active)})
-if(!build&&!end&&!wait)$('#tip').textContent+=tr(' · Right click to ping · Forge SW [E]',' · 우클릭 핑 · 7시 무기 강화 [E]')
+if(buildMode&&!build)$('#tip').textContent=tr('Select a numbered building, then click the map','번호로 건물을 선택한 뒤 지도에서 설치할 곳을 클릭하세요')
 $('#shop').classList.toggle('hard',!!s.hard)
+$('#shop').classList.toggle('building',buildMode)
 ;[...$('#shop').children].forEach((b,i)=>{
-let key=['wood','spike','tower','tower2','wall3','tower3','sell'][i]
+let key=buildKeys[i];b.dataset.key=i===6&&!s.hard?5:i+1
 b.hidden=(i===4||i===5)&&!s.hard
 b.disabled=p.g<(buildPrices[key]||0)
 b.classList.toggle('on',key===build)

@@ -11,6 +11,7 @@ return [tx,ty]
 }
 const forge={x:528,y:792,r:67}
 function inForge(p){return Math.hypot(p.x-forge.x,p.y-forge.y)<=forge.r}
+function attackSpeed(n){return (20+n)/20}
 function rank(p){return p.bag?.[p.gun]?.plus||0}
 function upgradeCost(n){return 120*(n+1)}
 function power(value,n){return Math.round(value*(10+n)/10)}
@@ -402,7 +403,18 @@ setDifficulty();s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.le
 for(let p of s.p){
 if(p.hp<=0)continue
 let i=p.gun,b=p.bag[i],[,,cap,,delay,cd,dmg,range]=arms[i]
-if(p.load&&!--p.load){let count=Math.min(cap-b.mag,b.res);b.res-=count;b.mag+=count}
+// Carry fractional ticks across continuous attacks, including automatic reloads.
+let speed=attackSpeed(rank(p)),carry=0
+if(p.cd>0){
+ let remaining=Math.round(p.cd*20)-Math.round(speed*20)
+ p.cd=Math.max(0,remaining/20)
+ carry=Math.min(0,remaining/20)
+}
+if(p.load>0){
+ p.load=(Math.round(p.load*20)-Math.round(speed*20))/20
+ if(p.load<=0){
+ carry=p.load;p.load=0
+ let count=Math.min(cap-b.mag,b.res);b.res-=count;b.mag+=count}}
 let {dx,dy,a,f}=p.u
 if(![dx,dy,a].every(Number.isFinite))continue
 let n=Math.max(1,Math.hypot(dx,dy));if(p.chill>0){p.chill--;n*=1.6}
@@ -429,21 +441,21 @@ for(let z of s.z)if(z.h>0&&dist(z,center)<=48)hit(z,Math.round(power(dmg,rank(p)
 }}
 if(v.age>=v.duration)p.thrust=null
 }
-if(--p.cd>0||!f||p.load||s.phase!=='fight')continue
+if(p.cd>0||!f||p.load||s.phase!=='fight')continue
 if(cap&&!b.mag){if(b.res)p.load=delay;continue}
 if(cap)b.mag--
-p.cd=cd;p.seq++
-if(!cap){p.thrust={angle:a,age:0,impact:i?5:3,duration:i?13:7};continue}
+p.cd=cd+carry;p.seq++
+if(!cap){p.thrust={angle:a,age:0,impact:Math.ceil((i?5:3)/speed),duration:Math.min(Math.floor(p.cd),Math.ceil((i?13:7)/speed))};continue}
 if(i===6){
 let {tx,ty}=p.u
 if(!Number.isFinite(tx)||!Number.isFinite(ty)){tx=p.x+500*Math.cos(a);ty=p.y+500*Math.sin(a)}
 ;[tx,ty]=landing(p,tx,ty)
 let ticks=10+Math.min(20,Math.round(Math.hypot(tx-p.x,ty-p.y)/25))
 s.rockets.push({owner:p.id,damage:power(dmg,rank(p)),glow:rank(p)>=7,x:p.x,y:p.y,tx,ty,age:0,ticks})
-if(!b.mag&&b.res)p.load=delay
+if(!b.mag&&b.res)p.load=delay+carry
 continue}
 traceShot(p,a,s.z,s.shots,hit)
-if(cap&&!b.mag&&b.res)p.load=delay
+if(cap&&!b.mag&&b.res)p.load=delay+carry
 }
 if(s.phase!=='fight')return
 s.pits=s.pits.filter(z=>{
