@@ -115,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V51</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V52</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -609,6 +609,10 @@ if(!boss&&siege)kind=14
 else if(!boss&&s.w>=5&&kind!==1&&Math.random()<.095)kind=13
 let baseHP=boss?(kind===11?4200:3600):Math.round((35+s.w*10)*types[kind][2])
 if(aiMode&&!boss)baseHP*=1+.45*Math.min(1,s.w/4)*Math.max(0,Math.min(1,(16-s.w)/6))
+if(!aiMode&&!boss){
+ let ramp=Math.min(1,Math.max(0,(s.w-10)/12))
+ baseHP*=1-ramp*[0,.27,.11,.03,0][s.party]
+}
 let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
 let enemy={x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82}
@@ -625,15 +629,19 @@ s.z.push(enemy)
 if(kind===14)s.signals.push({num:++signalId,kind:'danger',siege:true,x:enemy.x,y:enemy.y,t:70})
 }
 s.left--}
-s.t=Math.ceil(Math.max(7,24-1.28*s.w))}
+let gap=aiMode?7:[0,12,8,7,6][s.party]
+s.t=Math.ceil(Math.max(gap,24-1.28*s.w))}
 magicTick()
 for(let b of s.walls){
 if(b.k!=='tower'||--b.cd>0)continue
-let target,d=b.lv===3?400:b.lv===2?335:260
+let support=aiMode||s.w<10?0:[0,60,60,0,0][s.party]
+let target,d=(b.lv===3?400:b.lv===2?335:260)+support
 for(let z of s.z){let r=dist(b,z);if(z.h>0&&r<d){target=z;d=r}}
 if(target){
 b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
-hit(target,b.lv===3?65:b.lv===2?39:24,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
+let damage=b.lv===3?65:b.lv===2?39:24
+if(hard&&support)damage=Math.round(damage*(s.party===1?1.15:1.25))
+hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
 s.z=s.z.filter(z=>{

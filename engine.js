@@ -489,6 +489,10 @@ if(!boss&&siege)kind=14
 else if(!boss&&s.w>=5&&kind!==1&&Math.random()<.095)kind=13
 let baseHP=boss?(kind===11?4200:3600):Math.round((35+s.w*10)*types[kind][2])
 if(aiMode&&!boss)baseHP*=1+.45*Math.min(1,s.w/4)*Math.max(0,Math.min(1,(16-s.w)/6))
+if(!aiMode&&!boss){
+ let ramp=Math.min(1,Math.max(0,(s.w-10)/12))
+ baseHP*=1-ramp*[0,.27,.11,.03,0][s.party]
+}
 let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
 let enemy={x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82}
@@ -505,15 +509,19 @@ s.z.push(enemy)
 if(kind===14)s.signals.push({num:++signalId,kind:'danger',siege:true,x:enemy.x,y:enemy.y,t:70})
 }
 s.left--}
-s.t=Math.ceil(Math.max(7,24-1.28*s.w))}
+let gap=aiMode?7:[0,12,8,7,6][s.party]
+s.t=Math.ceil(Math.max(gap,24-1.28*s.w))}
 magicTick()
 for(let b of s.walls){
 if(b.k!=='tower'||--b.cd>0)continue
-let target,d=b.lv===3?400:b.lv===2?335:260
+let support=aiMode||s.w<10?0:[0,60,60,0,0][s.party]
+let target,d=(b.lv===3?400:b.lv===2?335:260)+support
 for(let z of s.z){let r=dist(b,z);if(z.h>0&&r<d){target=z;d=r}}
 if(target){
 b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
-hit(target,b.lv===3?65:b.lv===2?39:24,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
+let damage=b.lv===3?65:b.lv===2?39:24
+if(hard&&support)damage=Math.round(damage*(s.party===1?1.15:1.25))
+hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
 s.z=s.z.filter(z=>{
