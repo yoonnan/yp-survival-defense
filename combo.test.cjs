@@ -16,3 +16,20 @@ assert.equal(1000-z.h,hard?(active&&owner==='b'?77:65):58)
 s.walls[1].h=0;tick();assert(!s.walls[0].linked)
 }
 console.log('Team support passed')
+for(let tower of ['tower','tower2','tower3']){
+ let {s,add,input,tick}=game('',false,undefined,false,true)
+ add('a','A');input('a',{k:'ready'});s.p[0].g=50000
+ for(let [k,x] of [[tower,936],['wood',984],['spike',1032],['wall3',1080],['wall3',1128]])input('a',{k,x,y:456})
+ assert.equal(s.walls.length,5)
+ input('a',{k:'ready'});tick();s.left=0
+ let b=s.walls[0]
+ for(let bonus of [15,10,5,0]){
+  let expected=tower==='tower'?0:bonus
+  assert.equal(b.linked,expected)
+  b.cd=0
+  let z={x:936,y:320,kind:0,h:500}
+  s.z=[z];tick()
+  assert.equal(500-z.h,Math.round([0,24,39,65][b.lv]*(100+expected)/100))
+  if(bonus){s.walls[bonus/5].h=0;tick()}
+ }
+}

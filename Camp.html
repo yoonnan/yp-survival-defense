@@ -115,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V55</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V56</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -203,6 +203,12 @@ const buildPrices={wood:100,spike:200,tower:2000,tower2:3600,wall3:600,tower3:60
 function canPlace(state,x,y){
 let [bx,by]=state.map.base
 return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
+}
+function wallBonus(k){return ({wood:5,spike:10,wall3:15})[k]||0}
+function bestLink(x,y,walls){
+ let best=0
+ for(let b of walls)if(b.h>0&&Math.hypot(x-b.x,y-b.y)<=144)best=Math.max(best,wallBonus(b.k))
+ return best
 }
 function protection(p){
 const helm=[0,20,35][p.helm||0]
@@ -527,7 +533,7 @@ function damageBase(amount){
 function refreshLinks(){
  if(!hard||aiMode)return
  let barriers=s.walls.filter(b=>b.k!=='tower'&&b.h>0)
- for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2&&barriers.some(o=>dist(b,o)<=144)
+ for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2?bestLink(b.x,b.y,barriers):0
 }
 function tick(){
 s.loot=s.loot.filter(o=>--o.t>0)
@@ -671,7 +677,7 @@ if(target){
 b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
 let damage=b.lv===3?65:b.lv===2?39:24
 if(hard&&support)damage=Math.round(damage*(s.party===1?1.15:1.25))
-if(b.linked)damage=Math.round(damage*1.20)
+if(b.linked)damage=Math.round(damage*(100+b.linked)/100)
 hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
@@ -861,12 +867,32 @@ if(i===5){box(6,12,20,11,o,2);box(8,14,16,6,t);r(9,15,14,1,'#40acdc');r(12,16,2,
 return im}
 const portraits=roster.map((_,i)=>portrait(i)),walk=roster.map((_,i)=>[0,-1,0,1].map(v=>portrait(i,v,false)))
 function trophyArt(p){
-if(p.armor)sprite(0,7,'..kkk....kkk../.kggrkkkkrggk./kgwwrggggrwwgk/krrdrwggwrdrrk/.kkkdrggrdkkk./....krrrrk..../....kggggk..../.....kkkk.....',{k:'#16172b',g:'#ffc155',w:'#fff3ae',r:'#cf3843',d:'#82233b'},2)
-if(!p.helm)return
-let royal=p.helm===2
-if(royal){c.save();c.shadowBlur=6;c.shadowColor='#54faff'}
-sprite(0,-17,'k..............k/kwk...kkkk...kwk/kwgkkkwwwwkkkgwk/.kwgbbbbbbbbgwk./..kkbggjjggbkk../..kggggwwggggk../..kkkbbjjbbkkk../.......kk.......',{k:'#192037',w:'#fffad7',g:royal?'#ffbb34':'#d4a466',b:royal?'#ee8420':'#688199',j:royal?'#47ffff':'#b1d9e1'},2)
-if(royal)c.restore()
+ if(p.armor){
+  const plate={k:'#20162e',d:'#8c1239',r:'#fc3047',g:'#ffb52c',w:'#fff4a7',j:'#64fff6'}
+  sprite(0,7,'..kkkk....kkkk../.kwwggkkkkggwwk./kwgrrrgwwgrrrgwk/kgrddrgjjgrddrgk/kggggkrggrkggggk/.kkkkrwggwrkkkk./.....krrrrk...../.....kggggk...../......kkkk......',plate,2)
+ }
+ if(!p.helm)return
+ const royal=p.helm===2,t=performance.now()*.005
+ const metal={k:'#17132c',w:'#ffffed',g:royal?'#ffbc25':'#ffcf68',b:royal?'#bb591e':'#426297',h:royal?'#ffec86':'#9ee5ff',j:royal?'#ed87ff':'#4bffff'}
+ for(let side of [-1,1]){
+  c.save();c.scale(side,1)
+  if(royal){
+   let glow=c.createRadialGradient(18,-23,0,18,-23,15)
+   glow.addColorStop(0,'#fcd2ff');glow.addColorStop(.5,'#a025ffbb');glow.addColorStop(1,'#7014ff00')
+   c.fillStyle=glow;c.fillRect(3,-38,30,30)
+   for(let i=0;i<6;i++){
+    let f=(t*.45+i/6)%1,x=16+i%3*3+Math.sin(t+i)*2,y=-17-f*18
+    c.globalAlpha=1-f
+    rect(Math.round(x),Math.round(y),4,7,'#b333ff')
+    rect(Math.round(x)+1,Math.round(y),2,3,'#ffccff')
+   }
+   c.globalAlpha=1
+  }
+  sprite(16,-17,'.....kk/....kwk/....kwk/...kwwk/kkkwwgk/kwwwgk./kgggk../.kkk...',metal,2)
+  c.restore()
+ }
+ sprite(0,-17,'.....kkkk...../...kkwhhhkk.../..kwhhggbbbk../.khbbgwwgbbbk./.kgggwjjwgggk./kwhhhgjjghhhgk/kgbkkbggbkkbgk/kk....kk....kk',metal,2)
+ if(royal)rect(-1,-21,2,3,'#fff')
 }
 function hero(p,push){
 let stride=p.u.dx||p.u.dy?Math.floor(performance.now()/110)%4:0
@@ -1349,7 +1375,10 @@ if(yes&&offer!==null&&s.phase==='prep')send({k:'sell',uid:offer})
 offer=null;$('#sale').close();build=''
 }
 function linkable(x,y,tower){
- return s.hard&&!s.aiMode&&s.walls.some(b=>b.h>0&&(tower?b.k!=='tower':b.k==='tower'&&b.lv>=2)&&Math.hypot(x-b.x,y-b.y)<=144)
+ if(!s.hard||s.aiMode)return 0
+ if(tower)return bestLink(x,y,s.walls)
+ const bonus=wallBonus(build)
+ return s.walls.some(b=>b.h>0&&b.k==='tower'&&b.lv>=2&&Math.hypot(x-b.x,y-b.y)<=144&&bestLink(b.x,b.y,s.walls)<bonus)?bonus:0
 }
 function placement(){
 let x=snap(mx+cx),y=snap(my+cy),b=wallAt(x,y)
@@ -1359,7 +1388,7 @@ if(s.hard&&!s.aiMode&&build!=='sell'&&build!=='tower'){
  let tower=build.startsWith('tower'),linked=linkable(x,y,tower)
  c.save();c.strokeStyle=linked&&ok?'#75ffde':'#adc5e78c';c.lineWidth=2;c.setLineDash([5,5])
  c.beginPath();c.arc(x,y,144,0,7);c.stroke();c.restore()
- if(linked&&ok)label(x,y-32,tr('Link +20%','연계 +20%'),'#80ffdb')
+ if(linked&&ok)label(x,y-32,tr('Link +','연계 +')+linked+'%','#80ffdb')
 }
 rect(x-23,y-23,46,46,col+'77')
 c.save();c.strokeStyle=col;c.lineWidth=2;c.strokeRect(x-22,y-22,44,44)
@@ -1775,8 +1804,9 @@ rect(x-15,y-18,30,25,'#422d32');rect(x-12,y-16,24,20,'#af6037')
 rect(x-11,y-15,22,4,'#e4a05b');rect(x-7,y-4,9,6,'#78422f')
 for(let q of [-1,1]){rect(x+q*9-2,y-9,4,4,'#d3ac80');rect(x+q*17-2,y-10,5,13,'#594338')}
 rect(x-3,y-10,6,5,'#ffdb6e')}
-if(m&&(s.phase==='prep'?linkable(x,y,true):b.linked)){
-rect(x-23,y-50,46,16,'#092d32');label(x,y-37,'+20%','#84ffdf')}
+let bonus=m&&(s.phase==='prep'?linkable(x,y,true):b.linked)
+if(bonus){
+rect(x-23,y-50,46,16,'#092d32');label(x,y-37,'+'+bonus+'%','#84ffdf')}
 label(x,y+23,lv===3?'III':m?'II':'I',m?'#7ffcff':'#ffcd89')}
 function skyLane(q){
 c.save();c.translate(q.x,q.y);c.rotate(Math.atan2(q.dy,q.dx))
@@ -2506,7 +2536,7 @@ if(info.textContent!==line)info.textContent=line
 let debut=types.find(t=>t[1]===s.w)
 $('#tip').textContent=build==='sell'?tr('Click your structure to check the refund · Right click to cancel','본인 건물 클릭 시 판매 금액 확인 · 우클릭 취소'):s.aiMode&&s.w===1&&!build?tr('Sword only in wave 1 · Kill gold is shared equally','첫 라운드는 기본 검만 사용 · 처치 골드는 팀원끼리 균등 분배') :ko?(prep&&debut&&!build?'라운드 '+s.w+'  •  새 적 등장  '+(s.w===20?'래비저 + 골리앗':enemyNames[types.indexOf(debut)]):build?'B키로 설치 · 우클릭 취소 · 기지 중심과 맵 가장자리에는 설치할 수 없어요':!p.hp?'다음 라운드에 부활합니다':'무기는 정비 중에 구매할 수 있어요'):prep&&debut&&!build?'WAVE '+s.w+'  •  NEW ENEMY: '+(s.w===20?'RAVAGER + GOLIATH':debut[0].toUpperCase())+'':build?'Press B to place · Right-click to cancel · Keep clear of the base and map edges':!p.hp?'Respawning next wave':'Buy weapons during prep'
 if(prep&&s.hard&&!s.aiMode&&build!=='sell'&&(build||!debut||s.w===1)){
-$('#tip').textContent=build?tr('B to place · Wall within 3 tiles of turret II/III grants +20% turret damage','B 설치 · 포탑 II·III에서 3칸 이내에 벽을 두면 포탑 피해 +20%'):tr('Hard · +10 weapon damage +12% · Turret II/III within 3 tiles of a wall +20%','하드 공략 · +10 무기 피해 +12% · 벽 3칸 이내 포탑 II·III 피해 +20%')
+$('#tip').textContent=build?tr('B to place · Turret II/III · Best wall within 3 tiles +5/10/15%','B 설치 · 포탑 II·III 주변 3칸 내 최고 등급 벽 하나만 +5/10/15%'):tr('Hard · +10 weapon damage +12% · Turret II/III · Best wall within 3 tiles +5/10/15%','하드 공략 · +10 무기 피해 +12% · 포탑 II·III 주변 3칸 내 최고 등급 벽 +5/10/15%')
 }
 if(s.hard&&!s.aiMode&&s.party>1&&!build&&prep&&!debut&&s.w%2===0){
 $('#tip').textContent=tr('Team combo · An ally’s linked turret boosts your +10 weapon from +12% to +32%','역할 분담 · 다른 팀원의 벽 연계 포탑이 있으면 내 +10 무기 보너스가 12%에서 32%로 증가')

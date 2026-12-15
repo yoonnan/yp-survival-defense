@@ -84,6 +84,12 @@ function canPlace(state,x,y){
 let [bx,by]=state.map.base
 return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
 }
+function wallBonus(k){return ({wood:5,spike:10,wall3:15})[k]||0}
+function bestLink(x,y,walls){
+ let best=0
+ for(let b of walls)if(b.h>0&&Math.hypot(x-b.x,y-b.y)<=144)best=Math.max(best,wallBonus(b.k))
+ return best
+}
 function protection(p){
 const helm=[0,20,35][p.helm||0]
 return p.armor?30+helm*.7:helm
@@ -407,7 +413,7 @@ function damageBase(amount){
 function refreshLinks(){
  if(!hard||aiMode)return
  let barriers=s.walls.filter(b=>b.k!=='tower'&&b.h>0)
- for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2&&barriers.some(o=>dist(b,o)<=144)
+ for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2?bestLink(b.x,b.y,barriers):0
 }
 function tick(){
 s.loot=s.loot.filter(o=>--o.t>0)
@@ -551,7 +557,7 @@ if(target){
 b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
 let damage=b.lv===3?65:b.lv===2?39:24
 if(hard&&support)damage=Math.round(damage*(s.party===1?1.15:1.25))
-if(b.linked)damage=Math.round(damage*1.20)
+if(b.linked)damage=Math.round(damage*(100+b.linked)/100)
 hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
