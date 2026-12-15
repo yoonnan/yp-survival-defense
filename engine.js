@@ -12,6 +12,7 @@ return [tx,ty]
 const forge={x:528,y:792,r:67}
 function inForge(p){return Math.hypot(p.x-forge.x,p.y-forge.y)<=forge.r}
 function attackSpeed(n){return (20+n)/20}
+function weaponTier(p){return rank(p)>=10?2:rank(p)>=5?1:0}
 function rank(p){return p.bag?.[p.gun]?.plus||0}
 function upgradeCost(n){return 120*(n+1)}
 function power(value,n){return Math.round(value*(10+n)/10)}
@@ -39,7 +40,7 @@ hit(target,power(bonus,rank(p)),p.id)
 }
 }
 }
-shots.push({x:p.x,y:p.y,a:angle,d,t:3,i,glow:rank(p)>=7})
+shots.push({x:p.x,y:p.y,a:angle,d,t:3,i,glow:weaponTier(p)})
 }
 }
 const arms=[
@@ -57,7 +58,7 @@ const types=[
 ['Leech',8,1.1,1.1,14,20],['Frost',9,1.12,.92,12,22],
 ['Spitter',11,.95,.94,12,34],['Shade',13,.87,1.44,9,12],
 ['Crusher',15,1.75,.86,20,24],['Berserker',17,1.4,1.08,16,16],
-['Ravager',10,1,1,28,22],['Goliath',20,1,1,35,20],['UFO',30,1,1,0,0],['Burrower',5,1.05,1.08,12,21],['Demolisher',15,1.5,1.16,18,18]]
+['Ravager',10,1,1,28,22],['Goliath',20,1,1,35,20],['UFO',30,1,1,0,0],['Burrower',5,1.05,1.08,12,21],['Demolisher',15,1.65,1.16,18,18]]
 // Common, uncommon, special, elite, boss. Round to nearest whole gold.
 const bounty=[1,1.2,1.2,1.5,1.5,1.5,1.5,1.5,2,2,10,10,10,1.5,2]
 const KICK_RANGE=150,KICK_HALF=Math.PI/4
@@ -418,7 +419,7 @@ s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
 for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)weaponHit(z,r.damage||arms[6][6],r.owner,r.plus)
-s.shots.push({blast:true,glow:!!r.glow,x:r.tx,y:r.ty,t:12})
+s.shots.push({blast:true,glow:r.glow,x:r.tx,y:r.ty,t:12})
 s.boom++
 return false
 })
@@ -457,9 +458,9 @@ if(z.h>0&&along>=0&&along<=range&&side<=halfMelee(i,z.boss)){
 weaponHit(z,power(dmg,rank(p)),p.id,rank(p))
 s.shots.push({x:z.x,y:z.y,i,t:4,hit:true})
 }}
-if(rank(p)>=7){
+if(weaponTier(p)){
 let x=p.x+range*cs,y=p.y+range*sn
-s.shots.push({fireWave:true,x,y,a:p.a,t:6})
+s.shots.push({fireWave:true,glow:weaponTier(p),x,y,a:p.a,t:6})
 let center={x:x+48*cs,y:y+48*sn}
 for(let z of s.z)if(z.h>0&&dist(z,center)<=48)weaponHit(z,Math.round(power(dmg,rank(p))*.6),p.id,rank(p))
 }}
@@ -475,7 +476,7 @@ let {tx,ty}=p.u
 if(!Number.isFinite(tx)||!Number.isFinite(ty)){tx=p.x+500*Math.cos(a);ty=p.y+500*Math.sin(a)}
 ;[tx,ty]=landing(p,tx,ty)
 let ticks=10+Math.min(20,Math.round(Math.hypot(tx-p.x,ty-p.y)/25))
-s.rockets.push({owner:p.id,plus:rank(p),damage:power(dmg,rank(p)),glow:rank(p)>=7,x:p.x,y:p.y,tx,ty,age:0,ticks})
+s.rockets.push({owner:p.id,plus:rank(p),damage:power(dmg,rank(p)),glow:weaponTier(p),x:p.x,y:p.y,tx,ty,age:0,ticks})
 if(!b.mag&&b.res)p.load=delay+carry
 continue}
 traceShot(p,a,s.z,s.shots,(z,d)=>weaponHit(z,d,p.id,rank(p)))
@@ -512,13 +513,16 @@ let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
 let enemy={x:x===X?x+j():x,y:y===Y?y+j():y,h:hp,max:hp,kind,boss,runner:kind===1,clock:82}
 if(kind===13){
+for(let twin=0;twin<2;twin++){
+let burrower={...enemy,dig:32}
 for(let attempt=0;attempt<32;attempt++){
 let theta=Math.random()*2*Math.PI,r=175+Math.random()*225
 let spot={x:X+Math.cos(theta)*r,y:Y+Math.sin(theta)*r}
 if(!inForge(spot)&&![...s.p,...s.walls,...s.pits,...map.blocked].some(b=>dist(spot,b)<68)){
-Object.assign(enemy,spot);break
+Object.assign(burrower,spot);break
 }}
-enemy.dig=32;s.pits.push(enemy)
+s.pits.push(burrower)
+}
 }else{
 s.z.push(enemy)
 if(kind===14)s.signals.push({num:++signalId,kind:'danger',siege:true,x:enemy.x,y:enemy.y,t:70})
@@ -543,9 +547,10 @@ hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 function rewards(){
 s.z=s.z.filter(z=>{
 if(z.h>0)return true
-// Split each wave's 100 XP across its actual spawn count without rounding loss.
-s.defeated=Math.min(s.waveSize,(s.defeated||0)+1)
-let gain=Math.floor(100*s.defeated/s.waveSize)-Math.floor(100*(s.defeated-1)/s.waveSize)
+// A burrower pair shares one spawn slot, preserving 100 XP per wave.
+let weight=z.kind===13?.5:1
+s.defeated=Math.min(s.waveSize,(s.defeated||0)+weight)
+let gain=Math.floor(100*s.defeated/s.waveSize)-Math.floor(100*(s.defeated-weight)/s.waveSize)
 for(let p of s.p){
 p.xp=Math.min(xpSteps.at(-1),p.xp+gain)
 if(p.level<10&&p.xp>=xpSteps[p.level]){p.level++;p.levelFlash=42}
@@ -651,7 +656,7 @@ if(victim&&dist(z,victim)<=reach+20){
 if(a.base)damageBase(damage)
 else if(a.id){hurtPlayer(victim,damage);if(k===5)victim.chill=42}
 else {
-victim.h-=damage*(k===14?8:k===8?5:2)
+victim.h-=damage*(k===14?10:k===8?5:2)
 if((victim.k==='spike'||victim.k==='wall3')&&dist(z,victim)<34)emit((victim.x+z.x)/2,(victim.y+z.y)/2)
 }
 if(k===4)z.h=Math.min(z.max,z.h+22)
