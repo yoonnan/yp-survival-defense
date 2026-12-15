@@ -115,7 +115,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V54</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V55</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -204,9 +204,13 @@ function canPlace(state,x,y){
 let [bx,by]=state.map.base
 return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
 }
+function protection(p){
+const helm=[0,20,35][p.helm||0]
+return p.armor?30+helm*.7:helm
+}
 function game(code='',open=false,map=maps.camp,testMode=false,hard=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],loot:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
 function weaponHit(z,d,owner,plus){
  if(!aiMode&&plus===10&&(hard||s.party===1)){
  // Cross-player support rewards split investment without stacking multiple turrets.
@@ -216,8 +220,10 @@ function weaponHit(z,d,owner,plus){
  hit(z,d,owner)
 }
 function hit(z,d,owner){
+if(!owner&&testMode===true)owner=s.p[0]?.id
 if(z.boss&&owner&&z.h>0){
 let p=s.p.find(p=>p.id===owner)
+if(p&&d>=z.h)z.killer=p.id
 if(p)p.bossDamage=(p.bossDamage||0)+Math.min(z.h,d)
 }
 z.h-=d
@@ -254,10 +260,11 @@ s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,m
 if(!aiMode&&s.p.length===4)prep()
 }
 function hurtPlayer(p,amount){
+amount=Math.round(amount*(100-protection(p)))/100
 let absorbed=Math.min(p.shield||0,amount)
 p.shield=(p.shield||0)-absorbed
 if(!p.shield)p.shieldTicks=0
-p.hp=Math.max(0,p.hp-(amount-absorbed))
+p.hp=Math.max(0,Math.round((p.hp-amount+absorbed)*100)/100)
 }
 function cast(p){
 if(s.phase!=='fight'||!p.hp||p.usedWave===s.w)return
@@ -523,6 +530,7 @@ function refreshLinks(){
  for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2&&barriers.some(o=>dist(b,o)<=144)
 }
 function tick(){
+s.loot=s.loot.filter(o=>--o.t>0)
 s.signals=s.signals.filter(o=>--o.t>0)
 for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
 const previousBaseHP=s.hp
@@ -609,12 +617,14 @@ s.z.push(z);return false
 })
 if(s.w===30&&s.left){
 let hp=20000*s.rules.boss/100
-s.z.push({x:X+270,y:Y,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
+let orbit=Math.random()*Math.PI*2
+s.z.push({x:X+270*Math.cos(orbit),y:Y+196*Math.sin(orbit),orbit,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
 s.left=0
 }else if(s.left&&--s.t<=0){
 let pair=s.w===20&&s.left===2
+let gates=(pair||s.w===10&&s.left===1)?map.gates.slice():null
 for(let slot=0;slot<(pair?2:1);slot++){
-let [x,y]=map.gates[pair?(slot?0:1):s.left%map.gates.length],boss=pair||(s.w===10&&s.left===1)
+let [x,y]=gates?gates.splice(Math.floor(Math.random()*gates.length),1)[0]:map.gates[s.left%map.gates.length],boss=pair||(s.w===10&&s.left===1)
 let pool=types.slice(0,10).filter(t=>t[1]<=s.w)
 let kind=boss?10+slot:(s.left-1)%pool.length
 let count=s.w<15?0:1+Math.floor((s.w-15)/3)
@@ -667,6 +677,15 @@ hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 function rewards(){
 s.z=s.z.filter(z=>{
 if(z.h>0)return true
+let killer=z.boss&&z.killer&&s.p.find(o=>o.id===z.killer)
+if(killer&&z.kind===10&&(s.w===10||s.w===20)){
+ killer.helm=s.w===20&&killer.helm?2:1
+ s.loot.push({name:killer.name,item:killer.helm,t:100})
+}
+if(killer&&s.w===20&&z.kind===11){
+ killer.armor=true
+ s.loot.push({name:killer.name,item:3,t:100})
+}
 // A burrower pair shares one spawn slot, preserving 100 XP per wave.
 let weight=z.kind===13?.5:1
 s.defeated=Math.min(s.waveSize,(s.defeated||0)+weight)
@@ -841,6 +860,14 @@ if(i===4)patch(6,3,'.....b..b....b..../..b.bbbbb..bbbbb../..bbbbbbbbbbbbbbb./.bb
 if(i===5){box(6,12,20,11,o,2);box(8,14,16,6,t);r(9,15,14,1,'#40acdc');r(12,16,2,3,'#83fff6');r(19,16,2,3,'#83fff6');r(22,4,2,6,o);box(21,2,4,4,b);r(12,9,7,1,w)}
 return im}
 const portraits=roster.map((_,i)=>portrait(i)),walk=roster.map((_,i)=>[0,-1,0,1].map(v=>portrait(i,v,false)))
+function trophyArt(p){
+if(p.armor)sprite(0,7,'..kkk....kkk../.kggrkkkkrggk./kgwwrggggrwwgk/krrdrwggwrdrrk/.kkkdrggrdkkk./....krrrrk..../....kggggk..../.....kkkk.....',{k:'#16172b',g:'#ffc155',w:'#fff3ae',r:'#cf3843',d:'#82233b'},2)
+if(!p.helm)return
+let royal=p.helm===2
+if(royal){c.save();c.shadowBlur=6;c.shadowColor='#54faff'}
+sprite(0,-17,'k..............k/kwk...kkkk...kwk/kwgkkkwwwwkkkgwk/.kwgbbbbbbbbgwk./..kkbggjjggbkk../..kggggwwggggk../..kkkbbjjbbkkk../.......kk.......',{k:'#192037',w:'#fffad7',g:royal?'#ffbb34':'#d4a466',b:royal?'#ee8420':'#688199',j:royal?'#47ffff':'#b1d9e1'},2)
+if(royal)c.restore()
+}
 function hero(p,push){
 let stride=p.u.dx||p.u.dy?Math.floor(performance.now()/110)%4:0
 let angle=p.a
@@ -848,7 +875,7 @@ if(p.id===id&&!p.thrust&&aimed)angle=Math.atan2(my+cy-p.y,mx+cx-p.x)
 let dir=Math.cos(angle)<0?-1:1,up=Math.sin(angle)<-.58
 c.save();c.imageSmoothingEnabled=false
 c.translate(Math.round(p.x+Math.cos(angle)*push*12),Math.round(p.y+Math.sin(angle)*push*12)+(stride%2))
-function body(){c.save();c.scale(dir,1);c.drawImage(walk[p.skin][stride],-16,-29);c.restore()}
+function body(){c.save();c.scale(dir,1);c.drawImage(walk[p.skin][stride],-16,-29);trophyArt(p);c.restore()}
 if(!up)body()
 drawArm(p,push,angle,dir)
 if(up)body()
@@ -2335,6 +2362,12 @@ phaseBanner()
 guardianAlert()
 bossChart()
 abilityHUD(localHero)
+;(s.loot||[]).forEach(({name,item},i)=>{
+ let y=116+i*28,color=item===2?'#70faff':'#ffda79'
+ rect(300,y,360,25,'#111d32f2')
+ rect(300,y,4,25,color)
+ label(480,y+18,name+'  ◆  '+[null,tr('Horned Helm','뿔투구'),tr('Enhanced Horned Helm','강화 뿔투구'),tr('Goliath Armor','골리앗 갑옷')][item],color)
+})
 placementHint()
 if(['lost','won'].includes(s.phase)){rect(0,246,960,80,'#112235ea');label(480,292,s.phase==='won'?s.aiMode?tr('YP Base Secured! • Team bounty +','기지 방어 성공! • 팀 보상 +')+(10*s.rules.gold)+'G':tr('YP Base Secured!   •   UFO bounty +','기지 방어 성공!   •   보스 보상 +')+(10*s.rules.gold)+'G':tr('Defeat　·　Return to the lobby to retry','방어 실패　·　로비에서 다시 도전하세요'))}}
 // Presentation only. Server positions and hit tests remain authoritative.
@@ -2458,6 +2491,7 @@ if(prep){
 $('#ok').textContent=ko?(wait?'시작':p.ready?'준비 취소':'준비 완료'):wait?'Start':p.ready?'Cancel':'Ready'
 let [name,,cap,price]=arms[p.gun],b=p.bag[p.gun]
 $('#stat').textContent=ko?(wait?'방장이 시작하거나 4명이 모이면 출발합니다.':gunName(p.gun)+'　'+(cap?b.mag+'/'+cap+'　예비 '+b.res+(p.load?'　재장전 중':b.mag?'':'　탄약 없음'):'근접')):wait?'The host can start now. With four players, the match starts automatically.':name+'　'+(cap?b.mag+'/'+cap+'　Reserve '+b.res+(p.load?'　Reloading':b.mag?'':'　Out of ammo'):tr('Melee','근접'))
+if(!wait&&protection(p))$('#stat').textContent+=tr(' · DEF ',' · 방어 ')+protection(p)+'%'
 if(!wait&&cap)$('#stat').textContent+=tr('  ·  Range ','  ·  사거리 ')+(arms[p.gun][7]/320)+tr('×','단계')
 if(!wait&&p.gun===3)$('#stat').textContent+=tr(' · Close full hit ',' · 근거리 전탄 ')+(5*power(32,rank(p))+power(100,rank(p)))
 ammoUI(p)

@@ -84,9 +84,13 @@ function canPlace(state,x,y){
 let [bx,by]=state.map.base
 return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.isInteger(y)&&x%48===24&&y%48===24&&x>=48&&x<=W-48&&y>=48&&y<=H-48&&Math.hypot(x-bx,y-by)>=65&&![...state.walls,...state.map.blocked].some(b=>Math.abs(b.x-x)<48&&Math.abs(b.y-y)<48)
 }
+function protection(p){
+const helm=[0,20,35][p.helm||0]
+return p.armor?30+helm*.7:helm
+}
 function game(code='',open=false,map=maps.camp,testMode=false,hard=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],loot:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
 function weaponHit(z,d,owner,plus){
  if(!aiMode&&plus===10&&(hard||s.party===1)){
  // Cross-player support rewards split investment without stacking multiple turrets.
@@ -96,8 +100,10 @@ function weaponHit(z,d,owner,plus){
  hit(z,d,owner)
 }
 function hit(z,d,owner){
+if(!owner&&testMode===true)owner=s.p[0]?.id
 if(z.boss&&owner&&z.h>0){
 let p=s.p.find(p=>p.id===owner)
+if(p&&d>=z.h)z.killer=p.id
 if(p)p.bossDamage=(p.bossDamage||0)+Math.min(z.h,d)
 }
 z.h-=d
@@ -134,10 +140,11 @@ s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,m
 if(!aiMode&&s.p.length===4)prep()
 }
 function hurtPlayer(p,amount){
+amount=Math.round(amount*(100-protection(p)))/100
 let absorbed=Math.min(p.shield||0,amount)
 p.shield=(p.shield||0)-absorbed
 if(!p.shield)p.shieldTicks=0
-p.hp=Math.max(0,p.hp-(amount-absorbed))
+p.hp=Math.max(0,Math.round((p.hp-amount+absorbed)*100)/100)
 }
 function cast(p){
 if(s.phase!=='fight'||!p.hp||p.usedWave===s.w)return
@@ -403,6 +410,7 @@ function refreshLinks(){
  for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2&&barriers.some(o=>dist(b,o)<=144)
 }
 function tick(){
+s.loot=s.loot.filter(o=>--o.t>0)
 s.signals=s.signals.filter(o=>--o.t>0)
 for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
 const previousBaseHP=s.hp
@@ -489,12 +497,14 @@ s.z.push(z);return false
 })
 if(s.w===30&&s.left){
 let hp=20000*s.rules.boss/100
-s.z.push({x:X+270,y:Y,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
+let orbit=Math.random()*Math.PI*2
+s.z.push({x:X+270*Math.cos(orbit),y:Y+196*Math.sin(orbit),orbit,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
 s.left=0
 }else if(s.left&&--s.t<=0){
 let pair=s.w===20&&s.left===2
+let gates=(pair||s.w===10&&s.left===1)?map.gates.slice():null
 for(let slot=0;slot<(pair?2:1);slot++){
-let [x,y]=map.gates[pair?(slot?0:1):s.left%map.gates.length],boss=pair||(s.w===10&&s.left===1)
+let [x,y]=gates?gates.splice(Math.floor(Math.random()*gates.length),1)[0]:map.gates[s.left%map.gates.length],boss=pair||(s.w===10&&s.left===1)
 let pool=types.slice(0,10).filter(t=>t[1]<=s.w)
 let kind=boss?10+slot:(s.left-1)%pool.length
 let count=s.w<15?0:1+Math.floor((s.w-15)/3)
@@ -547,6 +557,15 @@ hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 function rewards(){
 s.z=s.z.filter(z=>{
 if(z.h>0)return true
+let killer=z.boss&&z.killer&&s.p.find(o=>o.id===z.killer)
+if(killer&&z.kind===10&&(s.w===10||s.w===20)){
+ killer.helm=s.w===20&&killer.helm?2:1
+ s.loot.push({name:killer.name,item:killer.helm,t:100})
+}
+if(killer&&s.w===20&&z.kind===11){
+ killer.armor=true
+ s.loot.push({name:killer.name,item:3,t:100})
+}
 // A burrower pair shares one spawn slot, preserving 100 XP per wave.
 let weight=z.kind===13?.5:1
 s.defeated=Math.min(s.waveSize,(s.defeated||0)+weight)
