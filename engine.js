@@ -86,6 +86,14 @@ return Math.hypot(x-forge.x,y-forge.y)>forge.r+32&&Number.isInteger(x)&&Number.i
 function game(code='',open=false,map=maps.camp,testMode=false,hard=false){
 const aiMode=testMode==='ai'
 const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+function weaponHit(z,d,owner,plus){
+ if(!aiMode&&plus===10&&(hard||s.party===1)){
+ // Cross-player support rewards split investment without stacking multiple turrets.
+ let team=hard&&s.walls.some(b=>b.linked&&b.h>0&&b.owner&&b.owner!==owner)
+ d=Math.round(d*(team?1.32:1.12))
+}
+ hit(z,d,owner)
+}
 function hit(z,d,owner){
 if(z.boss&&owner&&z.h>0){
 let p=s.p.find(p=>p.id===owner)
@@ -388,13 +396,18 @@ function damageBase(amount){
  s.hp-=amount
  checkGuardian()
 }
+function refreshLinks(){
+ if(!hard||aiMode)return
+ let barriers=s.walls.filter(b=>b.k!=='tower'&&b.h>0)
+ for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2&&barriers.some(o=>dist(b,o)<=144)
+}
 function tick(){
 s.signals=s.signals.filter(o=>--o.t>0)
 for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
 const previousBaseHP=s.hp
 for(let p of s.p)if(p.levelFlash)p.levelFlash--
 s.events=s.events.filter(f=>--f.life>0)
-if(s.phase==='prep')setDifficulty()
+if(s.phase==='prep'){setDifficulty();refreshLinks()}
 if(!s.p.length||!['prep','fight'].includes(s.phase))return
 for(let p of s.p){
  if(p.dashCD>0)p.dashCD--
@@ -404,7 +417,7 @@ for(let p of s.p){
 s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
-for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)hit(z,r.damage||arms[6][6],r.owner)
+for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)weaponHit(z,r.damage||arms[6][6],r.owner,r.plus)
 s.shots.push({blast:true,glow:!!r.glow,x:r.tx,y:r.ty,t:12})
 s.boom++
 return false
@@ -441,14 +454,14 @@ let cs=Math.cos(p.a),sn=Math.sin(p.a)
 for(let z of s.z){
 let x=z.x-p.x,y=z.y-p.y,along=x*cs+y*sn,side=Math.abs(y*cs-x*sn)
 if(z.h>0&&along>=0&&along<=range&&side<=halfMelee(i,z.boss)){
-hit(z,power(dmg,rank(p)),p.id)
+weaponHit(z,power(dmg,rank(p)),p.id,rank(p))
 s.shots.push({x:z.x,y:z.y,i,t:4,hit:true})
 }}
 if(rank(p)>=7){
 let x=p.x+range*cs,y=p.y+range*sn
 s.shots.push({fireWave:true,x,y,a:p.a,t:6})
 let center={x:x+48*cs,y:y+48*sn}
-for(let z of s.z)if(z.h>0&&dist(z,center)<=48)hit(z,Math.round(power(dmg,rank(p))*.6),p.id)
+for(let z of s.z)if(z.h>0&&dist(z,center)<=48)weaponHit(z,Math.round(power(dmg,rank(p))*.6),p.id,rank(p))
 }}
 if(v.age>=v.duration)p.thrust=null
 }
@@ -462,10 +475,10 @@ let {tx,ty}=p.u
 if(!Number.isFinite(tx)||!Number.isFinite(ty)){tx=p.x+500*Math.cos(a);ty=p.y+500*Math.sin(a)}
 ;[tx,ty]=landing(p,tx,ty)
 let ticks=10+Math.min(20,Math.round(Math.hypot(tx-p.x,ty-p.y)/25))
-s.rockets.push({owner:p.id,damage:power(dmg,rank(p)),glow:rank(p)>=7,x:p.x,y:p.y,tx,ty,age:0,ticks})
+s.rockets.push({owner:p.id,plus:rank(p),damage:power(dmg,rank(p)),glow:rank(p)>=7,x:p.x,y:p.y,tx,ty,age:0,ticks})
 if(!b.mag&&b.res)p.load=delay+carry
 continue}
-traceShot(p,a,s.z,s.shots,hit)
+traceShot(p,a,s.z,s.shots,(z,d)=>weaponHit(z,d,p.id,rank(p)))
 if(cap&&!b.mag&&b.res)p.load=delay+carry
 }
 if(s.phase!=='fight')return
@@ -492,6 +505,8 @@ if(aiMode&&!boss)baseHP*=1+.45*Math.min(1,s.w/4)*Math.max(0,Math.min(1,(16-s.w)/
 if(!aiMode&&!boss){
  let ramp=Math.min(1,Math.max(0,(s.w-10)/12))
  baseHP*=1-ramp*[0,.27,.11,.03,0][s.party]
+ baseHP*=1+ramp*(hard?[0,.045,.04,.09,.105]:[0,0,.04,.10,.15])[s.party]
+ if(hard&&s.w>=25)baseHP*=1.08
 }
 let hp=baseHP*(boss?s.rules.boss:s.rules.hp)/100
 let j=()=>Math.random()*140-70
@@ -513,7 +528,8 @@ let gap=aiMode?7:[0,12,8,7,6][s.party]
 s.t=Math.ceil(Math.max(gap,24-1.28*s.w))}
 magicTick()
 for(let b of s.walls){
-if(b.k!=='tower'||--b.cd>0)continue
+if(b.k!=='tower')continue
+if(--b.cd>0)continue
 let support=aiMode||s.w<10?0:[0,60,60,0,0][s.party]
 let target,d=(b.lv===3?400:b.lv===2?335:260)+support
 for(let z of s.z){let r=dist(b,z);if(z.h>0&&r<d){target=z;d=r}}
@@ -521,6 +537,7 @@ if(target){
 b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
 let damage=b.lv===3?65:b.lv===2?39:24
 if(hard&&support)damage=Math.round(damage*(s.party===1?1.15:1.25))
+if(b.linked)damage=Math.round(damage*1.20)
 hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
@@ -643,7 +660,7 @@ s.shots.push({x:victim.x,y:victim.y,hit:true,t:4})
 if(!target&&!a&&d>0){z.x+=(X-z.x)*speed/d;z.y+=(Y-z.y)*speed/d}
 }
 rewards()
-s.walls=s.walls.filter(b=>b.h>0)
+if(s.walls.some(b=>b.h<=0)){s.walls=s.walls.filter(b=>b.h>0);refreshLinks()}
 for(let p of s.p)if(p.shieldTicks>0&&--p.shieldTicks===0)p.shield=0
 if(s.hp<previousBaseHP)s.baseHits++
 if(s.hp<=0||s.p.every(p=>!p.hp))s.phase='lost'
