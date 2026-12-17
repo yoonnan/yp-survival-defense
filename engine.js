@@ -426,7 +426,7 @@ p.u={dx,dy,a:angle,f:fire,tx:target?.x,ty:target?.y}
 let camp
 function iceStart(){
  camp={walls:s.walls,guardian:s.guardian,spots:s.p.map(p=>({id:p.id,x:p.x,y:p.y}))}
- s.ice=true;s.walls=[];s.guardian=0;s.left=0;s.t=1200
+ s.ice=true;s.walls=[];s.guardian=0;s.left=0;s.t=1800
  s.rockets=[];s.shots=[];s.signals=[];s.events=[]
  for(let p of s.p){
   p.x=X+(p.i%2?112:-112);p.y=Y+(p.i<2?145:230)

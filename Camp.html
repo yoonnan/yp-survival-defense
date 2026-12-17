@@ -110,6 +110,22 @@ header button,footer button{padding:6px 8px;font-size:12px}
 #timerLine{height:4px;background:#5de4c7;transform-origin:left}
 #draftTitle:focus{outline:none}
 #choices strong{color:#f1f7fe}
+#draft{--cut:polygon(0 10px,5px 10px,5px 5px,10px 5px,10px 0,calc(100% - 10px) 0,calc(100% - 10px) 5px,calc(100% - 5px) 5px,calc(100% - 5px) 10px,100% 10px,100% calc(100% - 10px),calc(100% - 5px) calc(100% - 10px),calc(100% - 5px) calc(100% - 5px),calc(100% - 10px) calc(100% - 5px),calc(100% - 10px) 100%,10px 100%,10px calc(100% - 5px),5px calc(100% - 5px),5px calc(100% - 10px),0 calc(100% - 10px));clip-path:var(--cut);border:0;border-radius:0;box-shadow:inset 0 0 0 4px #97b3be,inset 0 0 0 8px #3d5065,inset 0 0 0 11px #081629;background:repeating-linear-gradient(#121f32 0 3px,#142338 3px 6px);padding:clamp(19px,4vw,32px);font-family:monospace}
+#draft::backdrop{background:#040c19bb;backdrop-filter:none}
+#draft small{color:#ffdb79;text-shadow:2px 2px #743c23;letter-spacing:2px}
+#draft small:before,#draft small:after{content:"";display:inline-block;width:6px;height:6px;vertical-align:2px;background:#ffdb79;box-shadow:0 3px #a56334,9px 0 #816140,-9px 0 #816140;margin:0 21px}
+#draft h2{font-size:clamp(15px,3vw,22px);text-shadow:2px 3px #040c19;word-break:keep-all}
+#choices button{clip-path:var(--cut);position:relative;border:0;border-radius:0;font-family:inherit;box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 7px #0a1122,inset 0 0 0 9px color-mix(in srgb,var(--ink) 42%,#142133);background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 22%,#122135) 0 39%,#081626 39% 40%,#182940 40%);padding:14px 10px 17px;transition:none;gap:5px;min-height:clamp(222px,36vh,268px)}
+#choices button:hover,#choices button:focus-visible{outline:none;transform:translateY(-5px);box-shadow:inset 0 0 0 4px #fff8da,inset 0 0 0 8px var(--ink);filter:brightness(1.15)}
+#choices button:active{transform:translateY(2px)}
+#choices i{display:grid;place-items:center;border:0;border-radius:0;background:none;width:100%;height:clamp(73px,12vh,94px);position:relative}
+#choices i:before{content:'';position:absolute;width:4px;height:4px;left:13%;top:35%;background:var(--ink);box-shadow:6px 16px #ffffff77,12px -15px #ffffff60}
+#choices i:after{content:'';position:absolute;width:4px;height:12px;right:15%;top:38%;background:var(--ink);box-shadow:0 0 0 2px #ffffff15}
+#choices canvas{width:80px;height:80px;image-rendering:pixelated;background:none;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 4px #060c1f8a)}
+#choices b{font-size:clamp(16px,3vw,26px);text-shadow:0 3px #070e20}
+#choices span{display:block;color:#142139;background:var(--ink);width:82%;padding:6px 0;box-shadow:0 4px color-mix(in srgb,var(--ink) 50%,#070c1b);font-weight:900}
+#timerLine{height:7px;background:repeating-linear-gradient(90deg,#71ecd3 0 12px,#183149 12px 15px);box-shadow:0 3px #0a1321}
+@media(max-width:550px){#choices canvas{width:64px;height:64px}#choices button{padding:11px 8px 15px}#choices i:before,#choices i:after{display:none}#choices span{width:88%;letter-spacing:0;font-size:10px}#draft small{letter-spacing:0}}
 </style>
 <dialog id="draft" aria-labelledby="draftTitle"><small id="draftRound"></small><h2 id="draftTitle" tabindex="-1"></h2><div id="choices"></div><p id="countdown"></p><div id="timerLine"></div></dialog>
 <main><header><strong>YP SURVIVAL DEFENSE</strong><span id="hud">OUTPOST / 21</span><output id="wallet" hidden></output><button id="music" onclick="musicSwitch()">Music On</button><button id="sound" onclick="mute()">Sound On</button><button onclick="location.reload()">Lobby</button></header>
@@ -136,7 +152,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V62</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V63</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -567,7 +583,7 @@ p.u={dx,dy,a:angle,f:fire,tx:target?.x,ty:target?.y}
 let camp
 function iceStart(){
  camp={walls:s.walls,guardian:s.guardian,spots:s.p.map(p=>({id:p.id,x:p.x,y:p.y}))}
- s.ice=true;s.walls=[];s.guardian=0;s.left=0;s.t=1200
+ s.ice=true;s.walls=[];s.guardian=0;s.left=0;s.t=1800
  s.rockets=[];s.shots=[];s.signals=[];s.events=[]
  for(let p of s.p){
   p.x=X+(p.i%2?112:-112);p.y=Y+(p.i<2?145:230)
@@ -1000,6 +1016,42 @@ if(i===4)patch(6,3,'.....b..b....b..../..b.bbbbb..bbbbb../..bbbbbbbbbbbbbbb./.bb
 if(i===5){box(6,12,20,11,o,2);box(8,14,16,6,t);r(9,15,14,1,'#40acdc');r(12,16,2,3,'#83fff6');r(19,16,2,3,'#83fff6');r(22,4,2,6,o);box(21,2,4,4,b);r(12,9,7,1,w)}
 return im}
 const portraits=roster.map((_,i)=>portrait(i)),walk=roster.map((_,i)=>[0,-1,0,1].map(v=>portrait(i,v,false)))
+const relicPixels=[
+'',
+'........ww/.......wwa/......wwab/.....wwab/....wwab/..gwwab/..ggab/...gg/..b.gg/.b...g/g',
+'..g....g/.gwg..gwg/.gag..gag/.gag..gag/.bbb..bbb/.wga..wga/.wga..wga/.wga..wga/.wga..wga/.bbb..bbb/gggggggggg',
+'....ww...../..wwaaww.../wwaaaabbww./waaaaabbbb/waawaabbbb/waawaabbbb/.awaaabbb./.awaaabbb./..waaabb../...waab.../....wa....',
+'.rrr...rrr./rwwrr.rrrrr/rwrrrrrrrrb/rrrrrrrrrrb/rrrrrrrrrbb/.rrrrrrrbb/..rrrrrbb/...rrrbb/....rbb/.....b',
+'..gggggg../.gwwggggo./gwggggggoo/gwggwwwgoo/gwggwgggoo/gwggwwwgoo/gwggggwgoo/gwggwwwgoo/.ggggggoo./..oooooo',
+'...wwaa..a/..wa..aa.a/.wa....aaa/wa....aaaa/wa/aa..aaa/aa..aaa..a/.a...a..aa/..aa...aa/...aaaaa',
+'.....w/.....w/.g..awa..g/....awa/...awwwa./wwawwwwwaww/...awwwa/....awa/.g..awa..g/.....w/.....w',
+'g....g....g/wg..gwg..gw/wag.gag.gaw/.wagaaagaw./.waaa aaaaw./.wgggrgggw./.gggrrrggg./.wgggrgggw./.bbbbbbbbb./.ggggggggg.',
+'g.........g/gg..ww...gg/.ggwaawwgg/.wwaaaabbw/.waraaaarb/.waarrrabb/..waaraab/..waarabb/...waabb/....wab/.....a',
+'...wwaa..a/..wa..aaaa/.wa....aaa/wa.....aaa/wa..ggg/aa..wga..a/....wga..a/aaa.wga.aa/aaa.bbb.a/aaaa..aa/a..aaaa',
+'....wwww/....gaaa/..wwwaaaaa/..waaabbbb/..waaabbbb/....bb/....aa/...waaa/..waaaab/.waaaaaab/bbbbbbbbbb',
+'ww..ww..ww/wa..wa..wa/waaa waaaaa/.bbbbbbbb/.waa..aab/.waa..aab/.waaaaaab/.waabbaab/.waabbaab/waaa bb aaab',
+'.....w/..w..w..w/..w.awa.w/.awaawaawa/.awaawaawa/.abaabaaba/gggggggggg/bbbbbbbbbb/.gggggggg/..b....b',
+'.....www/....wwa/...wwa/..wwa/.wwwwwwww/.aaaaaaw/....aaw/...aaw/..aaw/..aw/.a',
+'...wwwww/..waaaaab/.waaaaaaab/.waaaaaaab/.wbbbaabbb/.wbbb aabbb/..aaaabaaa/...aaabaa/...babab/....aaa',
+'gg....ggg/gwg..gwwg/ggg..gaag/.....gaag/...w.bbbb/..w..gwag/.w...gwag/ggg..gwag/gwg..bbbb/ggg..gggg',
+'..wwwww/..waaaab/.waaaabb/waaaaabb/.bbbaabb/...bg..b/..gg/.gg/gg/o',
+'........ww/.......wa/..g...wa/..g..wa.w/..g.waaww/..gaaabb/..gabb/.g.g/g...g/.ggg',
+'....aa/..waaaa/.wa.aa.aa/wa......aa/aa..gg..aa/aaaagwaaaa/aa..gg..aa/.a......a/.aa.aa.aa/..aaaaaa/....aa',
+'....w...w/....aw..aw/.....aw..aw/ww....aw..a/aaa....aw.a/.....aw..aw/ww..aw..aw/...aw..aw/..aw..aw/..a...a'
+]
+function perkIcon(i){
+ const icon=document.createElement('canvas'),ctx=icon.getContext('2d')
+ icon.width=icon.height=16;icon.setAttribute('aria-hidden','true')
+ const pal={a:perkColor(i),g:'#ffcd58',o:'#cf6a30',w:'#fffde2',b:'#527397',r:'#ff5266'}
+ const rows=relicPixels[i].replaceAll(' ','').split('/')
+ const x=Math.floor((16-Math.max(...rows.map(r=>r.length)))/2),y=Math.floor((16-rows.length)/2)
+ for(let pass=0;pass<2;pass++)rows.forEach((row,j)=>[...row].forEach((v,k)=>{
+  if(!pal[v])return
+  ctx.fillStyle=pass?pal[v]:'#060e21'
+  ctx.fillRect(x+k-1+pass,y+j-1+pass,3-2*pass,3-2*pass)
+ }))
+ return icon
+}
 function perkName(i){return perks[i][ko?1:0]}
 function perkColor(i){return i===7?'#d7abff':[1,2,8,11,13,14,15].includes(i)?'#ffba71':[3,4,6,9,12,18,20].includes(i)?'#74f1dc':'#9bcaff'}
 function perkValue(i,n){
@@ -1026,7 +1078,8 @@ function draftUI(p){
    let note=n?perkValue(i,n)+' → '+perkValue(i,n+1):tr('Until game end','게임 종료까지')
    if(i===6&&!n)note=tr('5s → 3s','5초 → 3초')
    if(i===7&&!n)note=tr('Visual only · No stats','외형 전용 · 능력치 없음')
-   btn.innerHTML='<i>'+perks[i][3]+'</i><strong>'+perkName(i)+'</strong><b>'+(i===6?'−40%':perkValue(i,1))+'</b><em>'+note+'</em><span>'+tr('SELECT','선택')+'  ◆  '+(j+1)+'</span>'
+   btn.innerHTML='<i></i><strong>'+perkName(i)+'</strong><b>'+(i===6?'−40%':perkValue(i,1))+'</b><em>'+note+'</em><span>'+tr('SELECT','선택')+'  ◆  '+(j+1)+'</span>'
+   btn.querySelector('i').append(perkIcon(i))
    btn.onclick=()=>send({k:'card',i,wave})
    return btn
   }))
@@ -2569,7 +2622,7 @@ function encounterHUD(){
  }
  if(s.w===22&&s.phase==='prep'){
   rect(237,114,486,53,'#101932ee')
-  label(480,135,tr('Frost Rift · 60s · Ammo available · No buildings','서리 균열 · 60초 제한 · 탄약 구매 가능 · 건물 제외'),'#99faff')
+  label(480,135,tr('Frost Rift · 90s · Ammo available · No buildings','서리 균열 · 90초 제한 · 탄약 구매 가능 · 건물 제외'),'#99faff')
   label(480,156,tr('Win +500G each / Failure halves remaining base & building HP','승리 시 각 500G · 실패 시 기지와 건물의 남은 체력 절반'))
  }
  for(let z of s.z){

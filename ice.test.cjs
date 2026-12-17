@@ -8,7 +8,7 @@ for(let n=1;n<=4;n++)for(let hard of [false,true])for(let end of ['kill','wipe',
  s.walls[0].h=93
  let p=s.p[0],x=p.x
  for(let u of s.p)input(u.id,{k:'ready'})
- tick();assert(s.ice);assert.equal(s.walls.length,0);assert.equal(s.z.length,1)
+ tick();assert.equal(s.t,1799);assert(s.ice);assert.equal(s.walls.length,0);assert.equal(s.z.length,1)
  assert.equal(s.z[0].max,23400*s.rules.boss/100)
  assert.notEqual(p.x,x)
  input('0',{k:'ammo'});assert.equal(p.g,1182.5)
@@ -16,7 +16,7 @@ for(let n=1;n<=4;n++)for(let hard of [false,true])for(let end of ['kill','wipe',
  if(end==='wipe')s.p.forEach(o=>o.hp=0)
  if(end==='timeout'){
   let light=false,melee=false
-  for(let i=1;i<1199;i++){
+  for(let i=1;i<1799;i++){
    s.p.forEach(o=>o.hp=100)
    tick();light||=!!s.z[0].light;melee||=!!s.z[0].slap
   }
