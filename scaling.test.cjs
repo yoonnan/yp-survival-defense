@@ -1,5 +1,5 @@
 const game=require('./engine'),assert=require('node:assert/strict')
-for(let n=1;n<=4;n++)for(let hard of [false,true])for(let w of [9,10,22,29]){
+for(let n=1;n<=4;n++)for(let hard of [false,true])for(let w of [9,10,23,29]){
  const {s,add,input,tick}=game('',false,undefined,false,hard)
  for(let i=0;i<n;i++)add(String(i),'Test')
  if(n<4)input('0',{k:'ready'})

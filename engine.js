@@ -44,11 +44,11 @@ shots.push({x:p.x,y:p.y,a:angle,d,t:3,i,glow:weaponTier(p)})
 }
 }
 const arms=[
-['Sword',150,0,0,0,8,55,88],
-['Mace',300,0,0,0,16,105,100],
+['Sword',150,0,0,0,8,65,88],
+['Mace',300,0,0,0,16,130,100],
 ['Pistol',200,12,17.5,18,5,35,320],
 ['Shotgun',550,6,27.5,27,13,32,160],
-['Assault Rifle',750,30,45,32,2,29,384],
+['Assault Rifle',750,30,45,32,2,29,416],
 ['Sniper Rifle',900,5,37.5,34,17,175,960],
 ['Bazooka',1200,1,30,38,12,155,960]]
 // Name, debut wave, health multiplier, speed multiplier, impact, attack period
@@ -138,7 +138,7 @@ function setDifficulty(){
  }
  if(aiMode)s.rules={...s.rules,gold:[0,15,23,20,21,22][s.party],bonus:[0,300,320,300,300,315][s.party]}
  if(hard)s.rules={...s.rules,hp:s.rules.hp*1.35,boss:s.rules.boss*1.35}
- s.waveSize=s.w===30?1:Math.round((6+s.w*2)*s.rules.count/100)
+ s.waveSize=s.w===30||s.w===22?1:Math.round((6+s.w*2)*s.rules.count/100)
 }
 function prep(){s.magic=[];s.frost=0;setDifficulty();s.phase='prep';s.t=900;for(let p of s.p){p.ready=false;p.hp=p.maxHp;p.shield=p.shieldTicks=0;p.chill=0;p.thrust=null}}
 function add(id,name,skin=0){
@@ -216,7 +216,7 @@ m.tx=target.x;m.ty=target.y;m.flash=3
 s.magic=s.magic.filter(m=>{if(m.flash)m.flash--;return --m.t>0})
 }
 function walkable(x,y){
-return Math.hypot(x-X,y-Y)>47&&!map.blocked.some(b=>dist(b,{x,y})<32)
+return s.ice||Math.hypot(x-X,y-Y)>47&&!map.blocked.some(b=>dist(b,{x,y})<32)
 }
 function dash(p,a){
 if(p.dashCD||!Number.isFinite(a))return
@@ -261,7 +261,7 @@ return}
 let b=p.bag[p.gun],w=arms[p.gun]
 if(m.k==='upgrade'){
 let n=rank(p),cost=upgradeCost(n)
-if(m.i!==p.gun||m.from!==n||n>=10||!b||!inForge(p)||p.g<cost||p.thrust)return
+if(s.ice||m.i!==p.gun||m.from!==n||n>=10||!b||!inForge(p)||p.g<cost||p.thrust)return
 spend(p,cost);b.plus=n+1
 return
 }
@@ -344,7 +344,8 @@ if(target){
 let d=dist(p,target)
 angle=Math.atan2(target.y-p.y,target.x-p.x)
 fire=d<=range
-if(d>range*.84&&dist(home,target)<range+radius){
+if(s.ice&&d>range*.8){dx=target.x-p.x;dy=target.y-p.y}
+else if(d>range*.84&&dist(home,target)<range+radius){
 let f=Math.min(1,radius/Math.max(1,dist(home,target)))
 dx=home.x+(target.x-home.x)*f-p.x;dy=home.y+(target.y-home.y)*f-p.y
 }else if(p.gun<2&&fire)dx=dy=0
@@ -367,9 +368,62 @@ dx=home.x-p.x;dy=home.y-p.y
 let scale=Math.max(1,Math.hypot(dx,dy),28)
 dx/=scale;dy/=scale
 }
-if(Math.hypot(p.x-X,p.y-Y)<62&&(p.x-X)*dx+(p.y-Y)*dy<0){dx=Y-p.y;dy=p.x-X}
+if(!s.ice&&Math.hypot(p.x-X,p.y-Y)<62&&(p.x-X)*dx+(p.y-Y)*dy<0){dx=Y-p.y;dy=p.x-X}
 if(dodge&&!s.guardian&&(dx||dy))dash(p,Math.atan2(dy,dx))
 p.u={dx,dy,a:angle,f:fire,tx:target?.x,ty:target?.y}
+}
+let camp
+function iceStart(){
+ camp={walls:s.walls,guardian:s.guardian,spots:s.p.map(p=>({id:p.id,x:p.x,y:p.y}))}
+ s.ice=true;s.walls=[];s.guardian=0;s.left=0;s.t=1200
+ s.rockets=[];s.shots=[];s.signals=[];s.events=[]
+ for(let p of s.p){
+  p.x=X+(p.i%2?112:-112);p.y=Y+(p.i<2?145:230)
+  delete p.roll;p.thrust=null;p.dashCD=0
+ }
+ let hp=(3600+4200)*3*s.rules.boss/100
+ s.z=[{kind:15,boss:true,x:X+12,y:Y+45,h:hp,max:hp,clock:64,age:0,cd:0,turn:0}]
+}
+function iceEnd(win){
+ s.walls=camp.walls;s.guardian=camp.guardian
+ if(!win){s.hp/=2;for(let b of s.walls)b.h/=2}
+ for(let p of s.p){
+  let o=camp.spots.find(v=>v.id===p.id)
+  p.x=o?.x??X+90;p.y=o?.y??Y+90;delete p.roll
+  if(win)p.g+=500
+ }
+ s.ice=false;s.iceResult={win,t:120};s.z=[];s.shots=[];s.rockets=[];s.signals=[]
+ s.w=23;camp=null;prep();refreshLinks()
+}
+function iceAttack(z){
+ const alive=s.p.filter(p=>p.hp>0).sort((a,b)=>dist(z,a)-dist(z,b))
+ if(!alive.length)return
+ let p=alive[0],d=dist(z,p),a=Math.atan2(p.y-z.y,p.x-z.x)
+ z.age++
+ if(z.light){
+  let q=z.light
+  if(++q.age===28)for(let o of alive){
+   let x=o.x-z.x,y=o.y-z.y
+   if(Math.abs(x*q.dy-y*q.dx)<=48&&x*q.dx+y*q.dy>=-15)hurtPlayer(o,32)
+  }
+  if(q.age>=36){delete z.light;z.clock=62}
+  return
+ }
+ if(z.slap){
+  let q=z.slap
+  if(++q.age===10)for(let o of alive)if(dist(z,o)<93&&Math.cos(Math.atan2(o.y-z.y,o.x-z.x)-q.a)>.15)hurtPlayer(o,16)
+  if(q.age>=16){delete z.slap;z.cd=18}
+  return
+ }
+ if(--z.clock<=0){
+  let o=alive[z.turn++%alive.length],v=Math.atan2(o.y-z.y,o.x-z.x)
+  z.light={age:0,dx:Math.cos(v),dy:Math.sin(v)};return
+ }
+ if(d<72&&!z.cd){z.slap={age:0,a};return}
+ let v=a+Math.sin(z.age*.28)*.96,step=z.age%36<7?9.2:2.6
+ if(d<55)v+=Math.PI/2
+ z.x=Math.max(42,Math.min(W-42,z.x+Math.cos(v)*step))
+ z.y=Math.max(72,Math.min(H-40,z.y+Math.sin(v)*step))
 }
 function fly(z){
 if(!z.beam){
@@ -392,9 +446,9 @@ let x=o.x-q.x,y=o.y-q.y
 if(q.hit.includes(key))return
 if(q.ram?dist(z,o)>q.radius:(x*q.dx+y*q.dy<0||Math.abs(x*q.dy-y*q.dx)>q.radius))return
 q.hit.push(key)
-if(key==='base')damageBase(q.ram?60:35)
-else if(o.h!==undefined)o.h-=q.ram?125:70
-else hurtPlayer(o,q.ram?45:30)
+if(key==='base')damageBase(q.ram?78:45.5)
+else if(o.h!==undefined)o.h-=q.ram?162.5:91
+else hurtPlayer(o,q.ram?58.5:39)
 s.shots.push({hit:true,t:4,x:o.x,y:o.y})
 }
 s.p.forEach(p=>impact(p,p.id));s.walls.forEach(b=>impact(b,b.x+','+b.y));impact({x:X,y:Y},'base')
@@ -405,7 +459,7 @@ z.beam=null;z.clock=45;z.orbit=Math.atan2((z.y-Y)/196,(z.x-X)/270)
 let serial=0,shareCursor=0
 function emit(x,y,gold=0){s.events.push({x,y,gold,num:++serial,life:15})}
 function checkGuardian(){
- if(hard&&!s.guardianUsed&&s.hp<=150){
+ if(!s.ice&&hard&&!s.guardianUsed&&s.hp<=150){
   s.guardianUsed=true
   s.guardian=160
  }
@@ -421,6 +475,7 @@ function refreshLinks(){
  for(let b of s.walls)if(b.k==='tower')b.linked=b.lv>=2?bestLink(b.x,b.y,barriers):0
 }
 function tick(){
+if(s.iceResult&&--s.iceResult.t<=0)delete s.iceResult
 s.loot=s.loot.filter(o=>--o.t>0)
 s.signals=s.signals.filter(o=>--o.t>0)
 for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
@@ -443,7 +498,7 @@ s.boom++
 return false
 })
 if(s.phase==='prep'&&(--s.t<=0||s.p.every(p=>p.ready))){
-setDifficulty();s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.left=s.waveSize;s.t=0}
+setDifficulty();s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.left=s.waveSize;s.t=0;if(s.w===22)iceStart()}
 for(let p of s.p){
 if(p.hp<=0)continue
 let i=p.gun,b=p.bag[i],[,,cap,,delay,cd,dmg,range]=arms[i]
@@ -512,7 +567,7 @@ if(--z.dig>0)return true
 s.z.push(z);return false
 })
 if(s.w===30&&s.left){
-let hp=20000*s.rules.boss/100
+let hp=40000*s.rules.boss/100
 let orbit=Math.random()*Math.PI*2
 s.z.push({x:X+270*Math.cos(orbit),y:Y+196*Math.sin(orbit),orbit,max:hp,h:hp,boss:true,kind:12,clock:32,turn:0})
 s.left=0
@@ -590,6 +645,7 @@ for(let p of s.p){
 p.xp=Math.min(xpSteps.at(-1),p.xp+gain)
 if(p.level<10&&p.xp>=xpSteps[p.level]){p.level++;p.levelFlash=42}
 }
+if(z.kind===15)return false
 let pay=Math.round(s.rules.gold*(z.boss?10:bounty[z.kind]||1))
 if(!aiMode){
 emit(z.x,z.y,pay);s.p.forEach(p=>p.g+=pay)
@@ -606,6 +662,7 @@ s.events.at(-1).boss=!!z.boss
 return false})
 }
 rewards()
+if(s.ice&&!s.z.length)return iceEnd(true)
 if(s.guardian>0)s.guardian--
 checkGuardian()
 let frozen=s.frost>0&&s.frost--%2===0
@@ -615,6 +672,7 @@ let k=z.kind||0,stats=types[k],speed=z.boss?3.1:(1.4+Math.min(12,s.w)*.23)*stats
 if(k===9&&z.h<z.max/2)speed*=1.65
 if(z.cd>0)z.cd--
 if(z.atk&&++z.atk.age>13)delete z.atk
+if(k===15){iceAttack(z);continue}
 if(k===12){fly(z);continue}
 if(k===11){
 if(z.kick){
@@ -631,7 +689,7 @@ continue}
 let nearest=items=>items.filter(o=>dist(z,o)<=KICK_RANGE).sort((a,b)=>dist(z,a)-dist(z,b))[0]
 let target=nearest(s.p.filter(p=>p.hp>0))||nearest(s.walls)||nearest([{x:X,y:Y}])
 if(target){
-if(!z.cd)z.kick={age:0,a:Math.atan2(target.y-z.y,target.x-z.x)}
+if(!z.cd){z.taunt=(z.taunt||0)+1;z.kick={age:0,a:Math.atan2(target.y-z.y,target.x-z.x)}}
 else if(dist(z,target)>75){let d=dist(z,target);z.x+=(target.x-z.x)*2/d;z.y+=(target.y-z.y)*2/d}
 continue}
 speed=2.7
@@ -659,7 +717,7 @@ if(--z.clock<=0){
 let t=s.p.filter(p=>p.hp>0).sort((a,b)=>dist(z,a)-dist(z,b))[0]||{x:X,y:Y}
 let angle=Math.atan2(t.y-z.y,t.x-z.x),dx=Math.cos(angle),dy=Math.sin(angle)
 let len=Math.min(560,dx>0?(W-z.x)/dx:dx<0?-z.x/dx:Infinity,dy>0?(H-z.y)/dy:dy<0?-z.y/dy:Infinity)
-delete z.atk;z.path={x:z.x,y:z.y,dx,dy,len,warn:30,travel:0,hit:[]}
+z.taunt=(z.taunt||0)+1;delete z.atk;z.path={x:z.x,y:z.y,dx,dy,len,warn:30,travel:0,hit:[]}
 continue
 }}
 
@@ -702,6 +760,7 @@ if(!target&&!a&&d>0){z.x+=(X-z.x)*speed/d;z.y+=(Y-z.y)*speed/d}
 rewards()
 if(s.walls.some(b=>b.h<=0)){s.walls=s.walls.filter(b=>b.h>0);refreshLinks()}
 for(let p of s.p)if(p.shieldTicks>0&&--p.shieldTicks===0)p.shield=0
+if(s.ice){if(--s.t<=0||s.p.every(p=>!p.hp))iceEnd(false);return}
 if(s.hp<previousBaseHP)s.baseHits++
 if(s.hp<=0||s.p.every(p=>!p.hp))s.phase='lost'
 else if(!s.left&&!s.z.length&&!s.pits.length&&!s.rockets.length){

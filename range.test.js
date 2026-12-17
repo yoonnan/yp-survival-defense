@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),game=require('./engine')
-for(let [i,r] of [[2,320],[3,160],[4,384],[5,960],[6,960]])for(let offset of [0,1]){
+for(let [i,r] of [[2,320],[3,160],[4,416],[5,960],[6,960]])for(let offset of [0,1]){
 let {add,input,s,tick}=game()
 add('p','Me');input('p',{k:'ready'});input('p',{k:'equip',i});input('p',{k:'ready'})
 let p=s.p[0];p.x=100;p.y=300
