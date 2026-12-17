@@ -1,5 +1,5 @@
 const W=1536,H=960
-const dashTicks=100,dashDistance=144
+const dashTicks=100,dashDistance=144,rollTicks=8
 const blastRadius=114
 function halfMelee(i,boss=false){return (i?34:23)+(boss?10:0)}
 function landing(p,tx,ty){
@@ -164,7 +164,7 @@ function pulse(o){s.magic.push({x:o.x,y:o.y,skill,t:16,fx:true})}
 pulse(p)
 if(skill===0){
 let a=p.i*Math.PI/2
-p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
+delete p.roll;p.x=X+Math.cos(a)*88;p.y=Y+Math.sin(a)*88;p.thrust=null
 p.recall=s.w;pulse(p)
 p.shield=Math.round(p.maxHp*stats.shield);p.shieldTicks=stats.ticks
 }else if(skill===1){
@@ -220,16 +220,17 @@ return Math.hypot(x-X,y-Y)>47&&!map.blocked.some(b=>dist(b,{x,y})<32)
 }
 function dash(p,a){
 if(p.dashCD||!Number.isFinite(a))return
-let x=p.x,y=p.y,dx=Math.cos(a),dy=Math.sin(a)
+let x=p.x,y=p.y,dx=Math.cos(a),dy=Math.sin(a),distance=0
 for(let d=1;d<=dashDistance;d++){
  let nx=x+dx*d,ny=y+dy*d
  if(nx<14||nx>W-14||ny<18||ny>H-16||!walkable(nx,ny))break
- p.x=nx;p.y=ny
+ distance=d
 }
-if(p.x===x&&p.y===y)return
+if(!distance)return
 p.dashCD=dashTicks
 p.dashSeq++
-p.trail={x,y,tx:p.x,ty:p.y,t:6}
+p.thrust=null
+p.roll={x,y,dx:dx*distance,dy:dy*distance,age:0}
 }
 function input(id,m){
 let p=s.p.find(p=>p.id===id);if(!p)return
@@ -430,7 +431,7 @@ if(s.phase==='prep'){setDifficulty();refreshLinks()}
 if(!s.p.length||!['prep','fight'].includes(s.phase))return
 for(let p of s.p){
  if(p.dashCD>0)p.dashCD--
- if(p.trail&&--p.trail.t<=0)delete p.trail
+ if(p.roll&&(!p.hp||p.roll.age>=rollTicks))delete p.roll
  if(p.bot&&p.hp)think(p)
 }
 s.shots=s.shots.filter(b=>--b.t>0)
@@ -458,6 +459,11 @@ if(p.load>0){
  if(p.load<=0){
  carry=p.load;p.load=0
  let count=Math.min(cap-b.mag,b.res);b.res-=count;b.mag+=count}}
+if(p.roll){
+ let r=p.roll,t=++r.age/rollTicks
+ p.x=r.x+r.dx*t;p.y=r.y+r.dy*t
+ continue
+}
 let {dx,dy,a,f}=p.u
 if(![dx,dy,a].every(Number.isFinite))continue
 let n=Math.max(1,Math.hypot(dx,dy));if(p.chill>0){p.chill--;n*=1.6}
