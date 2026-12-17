@@ -48,7 +48,7 @@ const arms=[
 ['Mace',300,0,0,0,16,105,100],
 ['Pistol',200,12,17.5,18,5,35,320],
 ['Shotgun',550,6,27.5,27,13,32,160],
-['Assault Rifle',750,30,45,32,2,29,640],
+['Assault Rifle',750,30,45,32,2,29,384],
 ['Sniper Rifle',900,5,37.5,34,17,175,960],
 ['Bazooka',1200,1,30,38,12,155,960]]
 // Name, debut wave, health multiplier, speed multiplier, impact, attack period
