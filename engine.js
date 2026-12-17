@@ -46,11 +46,11 @@ shots.push({x:p.x,y:p.y,a:angle,d,t:3,i,glow:weaponTier(p)})
 const arms=[
 ['Sword',150,0,0,0,8,55,88],
 ['Mace',300,0,0,0,16,105,100],
-['Pistol',200,12,35,18,5,35,320],
-['Shotgun',550,6,55,27,13,32,160],
-['Assault Rifle',750,30,90,32,2,29,640],
-['Sniper Rifle',900,5,75,34,17,175,960],
-['Bazooka',1200,1,60,38,12,155,960]]
+['Pistol',200,12,17.5,18,5,35,320],
+['Shotgun',550,6,27.5,27,13,32,160],
+['Assault Rifle',750,30,45,32,2,29,640],
+['Sniper Rifle',900,5,37.5,34,17,175,960],
+['Bazooka',1200,1,30,38,12,155,960]]
 // Name, debut wave, health multiplier, speed multiplier, impact, attack period
 const types=[
 ['Walker',1,1,1,10,20],['Runner',4,.78,1.85,8,14],
@@ -93,6 +93,10 @@ function bestLink(x,y,walls){
 function protection(p){
 const helm=[0,20,35][p.helm||0]
 return p.armor?30+helm*.7:helm
+}
+function spend(p,cost){
+ p.g-=cost
+ if(cost>0)p.spendSeq=(p.spendSeq||0)+1
 }
 function game(code='',open=false,map=maps.camp,testMode=false,hard=false){
 const aiMode=testMode==='ai'
@@ -249,7 +253,7 @@ if(p.thrust||(aiMode&&s.w===1))return
 let [,price,cap]=arms[i]
 if(!p.bag[i]){
 if(s.phase!=='prep'||p.g<price)return
-p.g-=price;p.bag[i]={mag:cap,res:cap*2}
+spend(p,price);p.bag[i]={mag:cap,res:cap*2}
 }
 if(i!==p.gun){p.gun=i;p.load=0}
 return}
@@ -257,12 +261,12 @@ let b=p.bag[p.gun],w=arms[p.gun]
 if(m.k==='upgrade'){
 let n=rank(p),cost=upgradeCost(n)
 if(m.i!==p.gun||m.from!==n||n>=10||!b||!inForge(p)||p.g<cost||p.thrust)return
-p.g-=cost;b.plus=n+1
+spend(p,cost);b.plus=n+1
 return
 }
 if(m.k==='ammo'&&w[2]&&p.g>=w[3]){
 if((m.i!==undefined&&m.i!==p.gun)||(m.emptyOnly&&(b.mag||b.res)))return
-b.res+=w[2];p.g-=w[3]
+b.res+=w[2];spend(p,w[3])
 if(!b.mag&&!p.load)p.load=w[4]
 return}
 if(m.k==='reload'&&!p.load&&b.res&&b.mag<w[2])p.load=w[4]
@@ -281,7 +285,7 @@ else{
 if(!canPlace(s,x,y))return
 place(x,y,k,id)
 }
-p.g-=cost
+spend(p,cost)
 }
 function addBots(){
 const count=3
