@@ -152,7 +152,7 @@ header button,footer button{padding:6px 8px;font-size:12px}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V63</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div><span id="lobbyVersion">V64</span></aside></article></section>
 <div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -229,11 +229,11 @@ function skillStats(i,level=1){
 let n=Math.min(10,Math.max(1,level))-1
 return [
 {ticks:200+20*n,shield:0.30},
-{ticks:100+10*n,damage:n>=6?n-2:0},
+{ticks:100+10*n,damage:n>=6?(n-2)*1.5:0},
 {heal:60+4*n},
 {ticks:200+10*n,damage:75+8*n},
-{ticks:60,radius:n>=6?100:72,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
-{ticks:160+10*n,damage:n>=6?48+3*n:32+4*n}
+{ticks:60,radius:n>=6?100:72,damage:145+8*n,strikes:2+Math.floor(n/2)},
+{ticks:160+10*n,damage:n>=6?45+2*n:32+4*n}
 ][i]
 }
 const buildPrices={wood:100,spike:200,tower:2000,tower2:3600,wall3:600,tower3:6000}
@@ -395,7 +395,7 @@ if(m.skill===4){
 if(m.t%(m.total/m.strikes)===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
-for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=m.radius)hit(z,m.damage,m.owner)
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=m.radius)hit(z,m.damage*(z.boss?1.5:1),m.owner)
 s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true,radius:m.radius,elite:m.elite})
 }
 continue
@@ -1238,13 +1238,14 @@ const abilities=[
 ['Deep Freeze','빙결','Slow all by 50% · Lv.7 blizzard','전체 적 50% 둔화 · Lv.7 눈보라 피해'],
 ['Bloom','새싹 치유','Restore 60 HP to each surviving ally','자신과 살아 있는 팀원 모두 체력 60 회복'],
 ['Bunny Guard','토끼 전사','Last 3s: 1.5× speed · Lv.7 armor','마지막 3초 이속·공속 1.5배 · Lv.7 갑옷'],
-['Thunderstorm','낙뢰','2–6 strikes · Lv.7 wider lightning','낙뢰 2~6회 · Lv.7 범위 확대'],
+['Thunderstorm','낙뢰','2–6 strikes · Boss ×1.5 · Lv.7 wider area','낙뢰 2~6회 · 보스 1.5배 · Lv.7 범위 확대'],
 ['Star Cannon','별빛 포탑','Star turret · Lv.7 twin cannon','별빛 포탑 소환 · Lv.7 쌍포 강화']]
 function abilityName(i){return tr(...abilities[i].slice(0,2))}
 function scaledInfo(p){
 let u=skillStats(p.skin,p.level),seconds=(u.ticks/20)+tr('s','초')
+if(u.damage)u.damage=cents(u.damage*mod(p,14))
 if(p.level>=7&&p.skin===1)return tr('Blizzard ','눈보라 ')+u.damage+tr(' / 0.5s · ',' 피해 / 0.5초 · ')+seconds
-return [tr('Shield ','보호막 ')+(p.shield||Math.round(p.maxHp*u.shield))+' · '+seconds,tr('Slow 50% · ','둔화 50% · ')+seconds,tr('Team HP +','팀 체력 +')+u.heal,seconds+' · '+u.damage+tr(' DMG',' 피해'),u.damage+' × '+u.strikes,seconds+' · '+u.damage+tr(' DMG',' 피해')][p.skin]
+return [tr('Shield ','보호막 ')+(p.shield||Math.round(p.maxHp*u.shield))+' · '+seconds,tr('Slow 50% · ','둔화 50% · ')+seconds,tr('Team HP +','팀 체력 +')+u.heal,seconds+' · '+u.damage+tr(' DMG',' 피해'),u.damage+' × '+u.strikes+tr(' · Boss ×1.5',' · 보스 1.5배'),seconds+' · '+u.damage+tr(' DMG',' 피해')][p.skin]
 }
 function abilityHUD(p){
 if(!p||!['fight','prep'].includes(s.phase))return
@@ -1655,12 +1656,12 @@ let x=snap(mx+cx),y=snap(my+cy)
 if(canPlace(s,x,y))send({k:build,x,y})
 }
 function placementHint(){
-if(!overMap||!build||build==='sell'||s.phase!=='prep'||paused)return
-let ok=canPlace(s,snap(mx+cx),snap(my+cy)),x=mx>817?mx-134:mx+16,y=my>530?my-38:my+16
+if(!overMap||!build||build==='sell'||s.phase!=='prep'||paused||pingPoint||$('#draft').open)return
+let ok=canPlace(s,snap(mx+cx),snap(my+cy)),x=mx>817?mx-144:mx+26,y=my>520?my-48:my+24
 let col=ok?'#89ffcf':'#ff9993'
 rect(x,y,118,28,'#081829f5')
 rect(x+4,y+4,21,20,col)
-label(x+14,y+20,'B','#142533')
+c.save();c.textAlign='center';c.fillStyle='#142533';c.font='900 16px monospace';c.fillText('B',x+14,y+20);c.restore()
 label(x+71,y+20,ok?tr('Place','눌러 설치'):tr('Blocked','설치 불가'),col)
 }
 function controls(prep){
@@ -2786,6 +2787,7 @@ guardianAlert()
 bossChart()
 abilityHUD(localHero)
 perkHUD(localHero)
+placementHint()
 if(['lost','won'].includes(s.phase)){rect(0,246,960,80,'#112235ea');label(480,292,s.phase==='won'?s.aiMode?tr('YP Base Secured! • Team bounty +','기지 방어 성공! • 팀 보상 +')+(10*s.rules.gold)+'G':tr('YP Base Secured!   •   UFO bounty +','기지 방어 성공!   •   보스 보상 +')+(10*s.rules.gold)+'G':tr('Defeat　·　Return to the lobby to retry','방어 실패　·　로비에서 다시 도전하세요'))}}
 // Presentation only. Server positions and hit tests remain authoritative.
 const visuals=new Map()

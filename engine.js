@@ -72,11 +72,11 @@ function skillStats(i,level=1){
 let n=Math.min(10,Math.max(1,level))-1
 return [
 {ticks:200+20*n,shield:0.30},
-{ticks:100+10*n,damage:n>=6?n-2:0},
+{ticks:100+10*n,damage:n>=6?(n-2)*1.5:0},
 {heal:60+4*n},
 {ticks:200+10*n,damage:75+8*n},
-{ticks:60,radius:n>=6?100:72,damage:(40+5*n)*13/10,strikes:2+Math.floor(n/2)},
-{ticks:160+10*n,damage:n>=6?48+3*n:32+4*n}
+{ticks:60,radius:n>=6?100:72,damage:145+8*n,strikes:2+Math.floor(n/2)},
+{ticks:160+10*n,damage:n>=6?45+2*n:32+4*n}
 ][i]
 }
 const buildPrices={wood:100,spike:200,tower:2000,tower2:3600,wall3:600,tower3:6000}
@@ -238,7 +238,7 @@ if(m.skill===4){
 if(m.t%(m.total/m.strikes)===0){
 let aim=live[Math.floor(Math.random()*live.length)]
 let x=aim?aim.x:Math.random()*W,y=aim?aim.y:Math.random()*H
-for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=m.radius)hit(z,m.damage,m.owner)
+for(let z of live)if(Math.hypot(z.x-x,z.y-y)<=m.radius)hit(z,m.damage*(z.boss?1.5:1),m.owner)
 s.magic.push({skill:4,x,y,t:8,fx:true,bolt:true,radius:m.radius,elite:m.elite})
 }
 continue

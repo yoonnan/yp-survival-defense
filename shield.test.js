@@ -7,7 +7,7 @@ input('a',{k:'skill'});return {p,s,tick}
 for(let l=1;l<=10;l++){
 let {p,s,tick}=start(4,l)
 for(let j=0;j<60;j++)tick()
-assert.equal(9999-s.z[0].h,(52+6.5*(l-1))*(2+Math.floor((l-1)/2)))
+assert.equal(9999-s.z[0].h,(145+8*(l-1))*(2+Math.floor((l-1)/2)))
 let a=start(0,l)
 for(let j=1;j<200+20*(l-1);j++)a.tick()
 assert.equal(a.p.shield,30);a.tick();assert.equal(a.p.shield,0)

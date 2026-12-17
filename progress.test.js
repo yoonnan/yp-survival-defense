@@ -29,7 +29,7 @@ if(i===1)assert.equal(s.frost,100+10*n)
 if(i===2)assert.equal(p.hp,61+4*n)
 if(i>2){
 let m=s.magic.find(m=>!m.fx)
-assert.equal(m.damage,[0,0,0,75+8*n,52+6.5*n,n>=6?48+3*n:32+4*n][i])
+assert.equal(m.damage,[0,0,0,75+8*n,145+8*n,n>=6?45+2*n:32+4*n][i])
 assert.equal(m.total,[0,0,0,200+10*n,60,160+10*n][i])
 }}
 console.log('60 levels passed')
