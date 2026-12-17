@@ -8,7 +8,7 @@ for(let n=1;n<=4;n++){
  let total=0,earned=0
  for(let w=1;w<=30;w++){
   assert.equal(s.w,w)
-  for(let p of s.p)input(p.id,{k:'ready'})
+  for(let p of s.p){if(p.offer)input(p.id,{k:'card',i:p.offer[0],wave:s.w});input(p.id,{k:'ready'})}
   let count=0,bosses=0,pits=0
   do{
    tick()
@@ -30,7 +30,7 @@ for(let n=1;n<=4;n++){
 }
 const {s,add,input,tick}=game()
 for(let i=0;i<4;i++){add('p'+i,'Bot')}
-for(let p of s.p)input(p.id,{k:'ready'})
+for(let p of s.p){if(p.offer)input(p.id,{k:'card',i:p.offer[0],wave:s.w});input(p.id,{k:'ready'})}
 tick();s.p.pop()
 do{for(let z of s.z)z.h=0;tick();if(s.phase==='fight')assert.equal(s.party,4)}while(s.phase==='fight')
 assert.equal(s.party,3);assert.equal(s.p[0].g,1500+13*9+300)

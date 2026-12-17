@@ -90,38 +90,85 @@ function bestLink(x,y,walls){
  for(let b of walls)if(b.h>0&&Math.hypot(x-b.x,y-b.y)<=144)best=Math.max(best,wallBonus(b.k))
  return best
 }
-function protection(p){
-const helm=[0,20,35][p.helm||0]
-return p.armor?30+helm*.7:helm
-}
+// [English, Korean, multiplier, glyph]. IDs start at one.
+const perks=[null,
+ ['Melee damage','근접 피해',1.20,'⚔'],
+ ['Firearm damage','총기 피해',1.15,'◎'],
+ ['Damage taken','받는 피해',.70,'⬟'],
+ ['Max HP','최대 체력',2,'♥'],
+ ['Build cost','건설 비용',.90,'▥'],
+ ['Roll cooldown','구르기 쿨타임',.60,'↻'],
+ ['Astral aura','별빛 오라',1,'✧'],
+ ['Damage to bosses','보스에게 주는 피해',1.25,'♛'],
+ ['Boss damage taken','보스에게 받는 피해',.60,'◈'],
+ ['Reload speed','재장전 속도',1.25,'⟳'],
+ ['Turret damage','포탑 피해',1.20,'⌖'],
+ ['Building HP','건물 체력',1.30,'▤'],
+ ['Spike damage','가시 반격 피해',1.50,'✷'],
+ ['Skill damage','스킬·소환 피해',1.30,'ϟ'],
+ ['Non-boss damage','일반 적에게 주는 피해',1.20,'☠'],
+ ['Ammo price','탄약 가격',.75,'▦'],
+ ['Forge cost','강화 비용',.85,'⚒'],
+ ['Base repair','기지 수리량',1.30,'✚'],
+ ['Turret range','포탑 사거리',1.15,'◉'],
+ ['Move speed','이동 속도',1.12,'»']]
+function stacks(p,i){return p?.perks?.[i]||0}
+function mod(p,i){return perks[i][2]**stacks(p,i)}
+function cents(x){return Math.round(x*100)/100}
+function buildCost(p,k){return cents(buildPrices[k]*mod(p,5))}
+function ammoCost(p){return cents(arms[p.gun][3]*mod(p,16))}
+function rollTime(p){return Math.round(dashTicks*mod(p,6))}
+function protection(p){return cents(100*(1-mod(p,3)))}
 function spend(p,cost){
- p.g-=cost
+ p.g=cents(p.g-cost)
  if(cost>0)p.spendSeq=(p.spendSeq||0)+1
 }
 function game(code='',open=false,map=maps.camp,testMode=false,hard=false){
 const aiMode=testMode==='ai'
-const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],loot:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
-function weaponHit(z,d,owner,plus){
+const [X,Y]=map.base,s={hard,guardianUsed:false,guardian:0,aiMode,code,open,map,p:[],z:[],pits:[],walls:[],events:[],shots:[],signals:[],rockets:[],boom:0,magic:[],frost:0,baseHits:0,hp:500,w:1,t:0,phase:'wait',left:0}
+function grant(p,i){
+ if(!p.offer?.includes(i))return
+ p.perks[i]=stacks(p,i)+1
+ if(i===4){p.maxHp*=2;p.hp*=2}
+ if(i===6)p.dashCD=Math.min(p.dashCD,rollTime(p))
+ if(i===12)for(let b of s.walls)if(b.owner===p.id){
+  b.h=cents(b.h*1.3);b.maxHP=cents(b.maxHP*1.3)
+ }
+ delete p.offer
+}
+function randomPick(p){
+ if(p.offer)grant(p,p.offer[Math.floor(Math.random()*3)])
+}
+function deal(){
+ for(let p of s.p){
+  let pool=perks.slice(1).map((_,i)=>i+1).filter(i=>i!==14||![0,2].includes(p.skin))
+  p.offer=[]
+  while(p.offer.length<3)p.offer.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0])
+  p.u={};delete p.roll;p.ready=false
+  if(p.bot)randomPick(p)
+ }
+}
+function weaponHit(z,d,owner,plus,gun){
  if(!aiMode&&plus===10&&(hard||s.party===1)){
  // Cross-player support rewards split investment without stacking multiple turrets.
  let team=hard&&s.walls.some(b=>b.linked&&b.h>0&&b.owner&&b.owner!==owner)
  d=Math.round(d*(team?1.32:1.12))
 }
- hit(z,d,owner)
+ hit(z,d,owner,(gun??s.p.find(o=>o.id===owner)?.gun)<2?1:2)
 }
-function hit(z,d,owner){
-if(!owner&&testMode===true)owner=s.p[0]?.id
-if(z.boss&&owner&&z.h>0){
-let p=s.p.find(p=>p.id===owner)
-if(p&&d>=z.h)z.killer=p.id
-if(p)p.bossDamage=(p.bossDamage||0)+Math.min(z.h,d)
-}
-z.h-=d
+function hit(z,d,owner,source=14){
+ if(!owner&&testMode===true)owner=s.p[0]?.id
+ let p=owner&&s.p.find(o=>o.id===owner)
+ if(p)d=cents(d*mod(p,source)*mod(p,z.boss?8:15))
+ if(z.boss&&p&&z.h>0)p.bossDamage=(p.bossDamage||0)+Math.min(z.h,d)
+ z.h=cents(z.h-d)
 }
 let buildingId=0,signalId=0
 function place(x,y,k,owner=null){
 const elite=k==='tower3',modern=k==='tower2'||elite
-s.walls.push({x,y,owner,uid:++buildingId,refund:owner?buildPrices[k]/2:0,k:modern?'tower':k,lv:elite||k==="wall3"?3:modern?2:1,seq:0,h:k==="wall3"?650:elite?550:modern?350:200,cd:0,a:0})
+let p=s.p.find(o=>o.id===owner)
+let maxHP=cents((k==="wall3"?650:elite?550:modern?350:200)*mod(p,12))
+s.walls.push({x,y,owner,uid:++buildingId,refund:owner?cents(buildCost(p,k)/2):0,k:modern?'tower':k,lv:elite||k==="wall3"?3:modern?2:1,seq:0,h:maxHP,maxHP,cd:0,a:0})
 }
 if(testMode===true)place(X+120,Y-24,'tower2')
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -146,11 +193,11 @@ if(!Number.isInteger(skin)||skin<0||skin>=6)skin=0
 name=Array.from(String(name||'').trim()).slice(0,10).join('')||'Ranger'
 if(s.p.length>=4)return
 let i=[0,1,2,3].find(i=>!s.p.some(p=>p.i===i))
-s.p.push({id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,dashCD:0,dashSeq:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
+s.p.push({perks:{},id,name,skin,i,level:1,xp:0,x:X+(i%2?72:-72),y:Y+(i<2?60:-60),hp:100,maxHp:100,shield:0,shieldTicks:0,dashCD:0,dashSeq:0,g:1500,gun:0,bag:[{mag:0,res:0}],load:0,seq:0,cd:0,a:0,u:{}})
 if(!aiMode&&s.p.length===4)prep()
 }
-function hurtPlayer(p,amount){
-amount=Math.round(amount*(100-protection(p)))/100
+function hurtPlayer(p,amount,boss=true){
+amount=cents(amount*mod(p,3)*(boss?mod(p,9):1))
 let absorbed=Math.min(p.shield||0,amount)
 p.shield=(p.shield||0)-absorbed
 if(!p.shield)p.shieldTicks=0
@@ -172,7 +219,7 @@ p.shield=Math.round(p.maxHp*stats.shield);p.shieldTicks=stats.ticks
  if(stats.damage)s.magic.push({skill,owner:p.id,t:stats.ticks,total:stats.ticks,damage:stats.damage})
 }
 else if(skill===2){
-for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(100,ally.hp+stats.heal);if(ally!==p)pulse(ally)}
+for(let ally of s.p)if(ally.hp>0){ally.hp=Math.min(ally.maxHp,ally.hp+stats.heal);if(ally!==p)pulse(ally)}
 }else s.magic.push({skill,elite:p.level>=7,radius:stats.radius,owner:p.id,x:p.x,y:p.y,t:stats.ticks,total:stats.ticks,strikes:stats.strikes,damage:stats.damage,cd:0,a:0})
 }
 function magicTick(){
@@ -227,13 +274,17 @@ for(let d=1;d<=dashDistance;d++){
  distance=d
 }
 if(!distance)return
-p.dashCD=dashTicks
+p.dashCD=rollTime(p)
 p.dashSeq++
 p.thrust=null
 p.roll={x,y,dx:dx*distance,dy:dy*distance,age:0}
 }
 function input(id,m){
 let p=s.p.find(p=>p.id===id);if(!p)return
+if(p.offer){
+ if(s.phase==='prep'&&m.k==='card'&&m.wave===s.w&&Number.isInteger(m.i))grant(p,m.i)
+ return
+}
 if(m.k==='move'){p.u=m;return}
 if(s.phase==='wait'&&p===s.p[0]&&m.k==='ready')return prep()
 if(!['prep','fight'].includes(s.phase)||!p.hp)return
@@ -260,14 +311,14 @@ if(i!==p.gun){p.gun=i;p.load=0}
 return}
 let b=p.bag[p.gun],w=arms[p.gun]
 if(m.k==='upgrade'){
-let n=rank(p),cost=upgradeCost(n)
+let n=rank(p),cost=cents(upgradeCost(n)*mod(p,17))
 if(s.ice||m.i!==p.gun||m.from!==n||n>=10||!b||!inForge(p)||p.g<cost||p.thrust)return
 spend(p,cost);b.plus=n+1
 return
 }
-if(m.k==='ammo'&&w[2]&&p.g>=w[3]){
+if(m.k==='ammo'&&w[2]&&p.g>=ammoCost(p)){
 if((m.i!==undefined&&m.i!==p.gun)||(m.emptyOnly&&(b.mag||b.res)))return
-b.res+=w[2];spend(p,w[3])
+b.res+=w[2];spend(p,ammoCost(p))
 if(!b.mag&&!p.load)p.load=w[4]
 return}
 if(m.k==='reload'&&!p.load&&b.res&&b.mag<w[2])p.load=w[4]
@@ -275,13 +326,13 @@ if(s.phase!=='prep')return
 if(m.k==='ready'){p.ready=!p.ready;return}
 if(m.k==='sell'){
 let index=s.walls.findIndex(b=>b.uid===m.uid&&b.owner===id&&b.refund>0)
-if(index>=0)p.g+=s.walls.splice(index,1)[0].refund
+if(index>=0)p.g=cents(p.g+s.walls.splice(index,1)[0].refund)
 return
 }
-let {x,y,k}=m,cost=k==='fix'?100:buildPrices[k]
+let {x,y,k}=m,cost=k==='fix'?100:buildCost(p,k)
 if(!hard&&(k==='wall3'||k==='tower3'))return
 if(!Number.isFinite(cost)||p.g<cost)return
-if(k==='fix'){if(s.hp>=500)return;s.hp=Math.min(500,s.hp+100)}
+if(k==='fix'){if(s.hp>=500)return;s.hp=Math.min(500,cents(s.hp+100*mod(p,18)))}
 else{
 if(!canPlace(s,x,y))return
 place(x,y,k,id)
@@ -393,7 +444,7 @@ function iceEnd(win){
   if(win)p.g+=500
  }
  s.ice=false;s.iceResult={win,t:120};s.z=[];s.shots=[];s.rockets=[];s.signals=[]
- s.w=23;camp=null;prep();refreshLinks()
+ s.w=23;camp=null;prep();refreshLinks();if(win)deal()
 }
 function iceAttack(z){
  const alive=s.p.filter(p=>p.hp>0).sort((a,b)=>dist(z,a)-dist(z,b))
@@ -476,7 +527,7 @@ function refreshLinks(){
 }
 function tick(){
 if(s.iceResult&&--s.iceResult.t<=0)delete s.iceResult
-s.loot=s.loot.filter(o=>--o.t>0)
+
 s.signals=s.signals.filter(o=>--o.t>0)
 for(let p of s.p){if(p.voiceWait)p.voiceWait--;if(p.pingWait)p.pingWait--}
 const previousBaseHP=s.hp
@@ -492,15 +543,16 @@ for(let p of s.p){
 s.shots=s.shots.filter(b=>--b.t>0)
 s.rockets=s.rockets.filter(r=>{
 if(++r.age<r.ticks)return true
-for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)weaponHit(z,r.damage||arms[6][6],r.owner,r.plus)
+for(let z of s.z)if(Math.hypot(z.x-r.tx,z.y-r.ty)<=blastRadius)weaponHit(z,r.damage||arms[6][6],r.owner,r.plus,6)
 s.shots.push({blast:true,glow:r.glow,x:r.tx,y:r.ty,t:12})
 s.boom++
 return false
 })
-if(s.phase==='prep'&&(--s.t<=0||s.p.every(p=>p.ready))){
-setDifficulty();s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.left=s.waveSize;s.t=0;if(s.w===22)iceStart()}
+if(s.phase==='prep'&&(--s.t<=0||s.p.every(p=>p.ready&&!p.offer))){
+for(let p of s.p)randomPick(p)
+setDifficulty();s.clearedBosses=0;s.phase='fight';s.p.forEach(p=>p.bossDamage=0);s.defeated=0;s.left=s.waveSize;s.t=0;if(s.w===22)iceStart()}
 for(let p of s.p){
-if(p.hp<=0)continue
+if(p.hp<=0||p.offer)continue
 let i=p.gun,b=p.bag[i],[,,cap,,delay,cd,dmg,range]=arms[i]
 // Carry fractional ticks across continuous attacks, including automatic reloads.
 let speed=attackSpeed(rank(p)),carry=0
@@ -510,7 +562,7 @@ if(p.cd>0){
  carry=Math.min(0,remaining/20)
 }
 if(p.load>0){
- p.load=(Math.round(p.load*20)-Math.round(speed*20))/20
+ p.load=Math.round((p.load-speed*mod(p,10))*1e6)/1e6
  if(p.load<=0){
  carry=p.load;p.load=0
  let count=Math.min(cap-b.mag,b.res);b.res-=count;b.mag+=count}}
@@ -521,7 +573,7 @@ if(p.roll){
 }
 let {dx,dy,a,f}=p.u
 if(![dx,dy,a].every(Number.isFinite))continue
-let n=Math.max(1,Math.hypot(dx,dy));if(p.chill>0){p.chill--;n*=1.6}
+let n=Math.max(1,Math.hypot(dx,dy))/mod(p,20);if(p.chill>0){p.chill--;n*=1.6}
 let x=Math.max(14,Math.min(W-14,p.x+dx/n*8)),y=Math.max(18,Math.min(H-16,p.y+dy/n*8))
 if(walkable(x,y)){p.x=x;p.y=y}
 p.a=a
@@ -616,27 +668,19 @@ for(let b of s.walls){
 if(b.k!=='tower')continue
 if(--b.cd>0)continue
 let support=aiMode||s.w<10?0:[0,60,60,0,0][s.party]
-let target,d=(b.lv===3?400:b.lv===2?335:260)+support
+let target,d=((b.lv===3?400:b.lv===2?335:260)+support)*mod(s.p.find(o=>o.id===b.owner),19)
 for(let z of s.z){let r=dist(b,z);if(z.h>0&&r<d){target=z;d=r}}
 if(target){
 b.cd=b.lv===3?5:b.lv===2?6:10;b.seq++;b.a=Math.atan2(target.y-b.y,target.x-b.x)
 let damage=b.lv===3?65:b.lv===2?39:24
 if(hard&&support)damage=Math.round(damage*(s.party===1?1.15:1.25))
 if(b.linked)damage=Math.round(damage*(100+b.linked)/100)
-hit(target,damage,b.owner);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
+hit(target,damage,b.owner,11);s.shots.push({x:b.x,y:b.y,a:b.a,d,i:5,t:2})
 }}
 function rewards(){
 s.z=s.z.filter(z=>{
 if(z.h>0)return true
-let killer=z.boss&&z.killer&&s.p.find(o=>o.id===z.killer)
-if(killer&&z.kind===10&&(s.w===10||s.w===20)){
- killer.helm=s.w===20&&killer.helm?2:1
- s.loot.push({name:killer.name,item:killer.helm,t:100})
-}
-if(killer&&s.w===20&&z.kind===11){
- killer.armor=true
- s.loot.push({name:killer.name,item:3,t:100})
-}
+if(z.boss)s.clearedBosses++
 // A burrower pair shares one spawn slot, preserving 100 XP per wave.
 let weight=z.kind===13?.5:1
 s.defeated=Math.min(s.waveSize,(s.defeated||0)+weight)
@@ -729,7 +773,7 @@ z.x+=(nearest.x-z.x)*factor;z.y+=(nearest.y-z.y)*factor;continue
 }}
 for(let b of s.walls)if(dist(b,z)<34){
 if(b.k==='spike'||b.k==='wall3'){
-hit(z,b.k==='wall3'?8:2,b.owner)
+hit(z,b.k==='wall3'?8:2,b.owner,13)
 if(z.h<=0)emit((b.x+z.x)/2,(b.y+z.y)/2)
 }
 wall=b}
@@ -747,7 +791,7 @@ let victim=a.base?base:a.id?s.p.find(p=>p.id===a.id):s.walls.find(b=>b.x===a.x&&
 let damage=stats[4]
 if(victim&&dist(z,victim)<=reach+20){
 if(a.base)damageBase(damage)
-else if(a.id){hurtPlayer(victim,damage);if(k===5)victim.chill=42}
+else if(a.id){hurtPlayer(victim,damage,!!z.boss);if(k===5)victim.chill=42}
 else {
 victim.h-=damage*(k===14?10:k===8?5:2)
 if((victim.k==='spike'||victim.k==='wall3')&&dist(z,victim)<34)emit((victim.x+z.x)/2,(victim.y+z.y)/2)
@@ -765,7 +809,7 @@ if(s.hp<previousBaseHP)s.baseHits++
 if(s.hp<=0||s.p.every(p=>!p.hp))s.phase='lost'
 else if(!s.left&&!s.z.length&&!s.pits.length&&!s.rockets.length){
 if(s.w===30)s.phase='won'
-else{s.w++;s.p.forEach(p=>p.g+=(s.rules.bonus||300));prep()}}
+else{s.w++;s.p.forEach(p=>p.g+=(s.rules.bonus||300));prep();if((s.w===11&&s.clearedBosses===1)||(s.w===21&&s.clearedBosses===2))deal()}}
 }
 return {s,tick,add,input,addBots}
 }
