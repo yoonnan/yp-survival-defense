@@ -11,7 +11,6 @@ const tdRoutes=Array.from({length:4}).map(()=>{
   }
  }
  points.push([513,251],[409,251],[367,288],[193,288])
- pads.push({x:701,y:288},{x:837,y:288})
  for(let [x,y] of [[633,288],[487,288],[560,361],[560,215]])pads.push({x,y,core:true})
  let length=0,segments=points.slice(1).map(([u,v],j)=>{
   let [x,y]=points[j],d=Math.hypot(u-x,v-y);length+=d

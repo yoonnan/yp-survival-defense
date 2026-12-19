@@ -11,7 +11,7 @@ const original=Math.random
  const p=s.p[0],a=p.towers
  p.g=1600
  for(let slot=0;slot<16;slot++)input(1,{k:'build',slot})
- assert.equal(p.g,0);assert.equal(a.length,54)
+ assert.equal(p.g,0);assert.equal(a.length,52)
  assert.equal(s.p[1].towers[0],null)
  for(let d=1;d<16;d*=2)for(let slot=0;slot<16;slot+=2*d)
    input(1,{k:'merge',slot,uid:a[slot].id,from:slot+d,source:a[slot+d].id})
@@ -37,7 +37,7 @@ input(1,{k:'ready'})
 let limit=40000
 while(!['lost','won'].includes(s.phase)&&--limit){
  if(s.phase==='prep')for(let p of s.p){
- let a=p.towers,order=[50,51,52,53,...Array.from({length:50},(_,i)=>i)]
+ let a=p.towers,order=[48,49,50,51,...Array.from({length:48},(_,i)=>i)]
  for(let j=0;j<100;j++){
  let i=order.find(i=>{let t=a[i];return t&&t.lv<5&&a.some((b,k)=>b&&k!==i&&b.e===t.e&&t.lv===b.lv)})
  if(i>=0){
@@ -61,9 +61,9 @@ Math.random=original
 {
  const {s,add,input,tick}=create()
  add(1);input(1,{k:'ready'})
- input(1,{k:'build',slot:53});input(1,{k:'build',slot:54})
+ input(1,{k:'build',slot:51});input(1,{k:'build',slot:52})
  assert.equal(s.p[0].g,300)
- input(1,{k:'sell',slot:53,uid:s.p[0].towers[53].id})
+ input(1,{k:'sell',slot:51,uid:s.p[0].towers[51].id})
  input(1,{k:'ready'})
  const path=[]
  for(let t=0;t<600&&s.lives===20;t++){
