@@ -25,8 +25,9 @@ function tdPosition(i,d){
  return {x:q.x+q.dx*k,y:q.y+q.dy*k}
 }
 function tdRange(t){return 158+t.lv*13}
-function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
-function tdHealth(w){return Math.round(1.3*Math.round(49+18*w+3.9*w*w))}
+const tdCosts=[80,120,180,260,360]
+function tdPower(t,p){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1)*(1+.25*(p?.boost[t.e]||0)))}
+function tdHealth(w){return Math.round(1.3*(.88+.021*w)*Math.round(49+18*w+3.9*w*w))}
 const tdRewards=[500,900,1800,3000,4000]
 function tdSets(p){
  const sets=tdRewards.map(()=>new Set())
@@ -39,7 +40,7 @@ function randomDefense(code='',open=false){
  function add(id,name){
   if(s.phase!=='wait'||s.p.length>=4)return
   let i=[0,1,2,3].find(j=>!s.p.some(p=>p.i===j))
-  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,quests:tdRewards.map(()=>null),ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
+  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,boost:tdColors.map(()=>0),quests:tdRewards.map(()=>null),ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
   s.phase='prep';s.t=s.w===1?600:360
@@ -62,6 +63,13 @@ function randomDefense(code='',open=false){
   }
   if(!['prep','fight'].includes(s.phase))return
   if(m.k==='ready'&&s.phase==='prep'){p.ready=!p.ready;return}
+  if(m.k==='upgrade'){
+   const e=m.e
+   if(!Number.isInteger(e)||e<0||e>=6||p.boost[e]!==m.rank)return
+   const cost=tdCosts[m.rank]
+   if(cost&&p.g>=cost){p.g-=cost;p.boost[e]++}
+   return
+  }
   if(!Number.isInteger(m.slot)||m.slot<0||m.slot>=p.towers.length)return
   let t=p.towers[m.slot]
   if(m.k==='build'&&!t&&p.g>=100){
@@ -79,7 +87,7 @@ function randomDefense(code='',open=false){
   }
  }
  function spawn(){
-  const boss=!!tdBosses[s.w]&&s.left===1,h=tdHealth(s.w)*(boss?4:1)
+  const boss=!!tdBosses[s.w],h=tdHealth(s.w)*(boss?4+s.w*.26-(s.p.length-1)*.55:1)
   const kind=boss?tdBosses[s.w]:(s.w-1)%10
   for(let p of s.p)s.z.push({id:++uid,i:p.i,d:0,kind,boss,runner:kind===1,h,max:h,...tdPosition(p.i,0)})
   s.left--;s.t=12
@@ -89,32 +97,35 @@ function randomDefense(code='',open=false){
   let {x,y}=tdRoutes[p.i].pads[slot]
   let z=enemies.find(o=>o.h>0&&Math.hypot(o.x-x,o.y-y)<=tdRange(t))
   if(!z)return
-  const power=tdPower(t)
+  const power=tdPower(t,p)
   t.a=Math.atan2(z.y-y,z.x-x);t.cd=[10,14,5,12,11,12][t.e]
   function strike(o,m,from){
-   o.h-=Math.round(power*m)
-   s.shots.push({x:from.x,y:from.y,u:o.x,v:o.y,e:t.e,t:4,i:p.i})
+   o.h-=Math.round(power*m*(o.wet?1.25:1))
+   s.shots.push({x:from.x,y:from.y,u:o.x,v:o.y,e:t.e,t:4,i:p.i,basic:t.lv<3})
   }
   strike(z,1,{x,y})
-  if(t.e===0)z.wet=25
+  if(t.lv<3)return
+  if(t.e===0)z.wet=40
   if(t.e===1)for(let o of enemies)if(o!==z&&o.h>0&&Math.hypot(z.x-o.x,z.y-o.y)<66)strike(o,.55,z)
-  if(t.e===3){
-   let last=z,seen=new Set([z])
-   for(let j=0;j<2;j++){
-    let o=enemies.find(q=>!seen.has(q)&&q.h>0&&Math.hypot(q.x-last.x,q.y-last.y)<105)
-    if(!o)break
-    strike(o,.7,last);seen.add(o);last=o
-   }
+  if(t.e===2){
+   const other=enemies.find(o=>o!==z&&o.h>0&&Math.hypot(o.x-x,o.y-y)<=tdRange(t))
+   if(other)strike(other,.8,{x,y})
+   else if(z.h>0)strike(z,.35,{x:x+12,y:y-9})
+  }
+  if(t.e===3&&Math.random()<.25){
+   const live=enemies.filter(o=>o.h>0)
+   const victim=live[Math.floor(Math.random()*live.length)]
+   if(victim)strike(victim,3,{x:victim.x,y:0})
   }
   if(t.e===4){z.poison=30;z.venom=Math.max(z.venom||0,Math.ceil(power*.16))}
-  if(t.e===5&&!z.immune){z.freeze=z.boss?4:10;z.immune=45}
+  if(t.e===5)z.chill=32
  }
  function tick(){
   if(!['prep','fight'].includes(s.phase))return
   s.time++;s.shots=s.shots.filter(o=>--o.t>0)
   if(s.phase==='prep'){
    if(--s.t>0&&!s.p.every(p=>p.ready))return
-   s.phase='fight';s.left=9+Math.floor(s.w/3);s.t=0
+   s.phase='fight';s.left=tdBosses[s.w]?1:9+Math.floor(s.w/3);s.t=0
   }
   if(s.left&&--s.t<=0)spawn()
   for(let p of s.p){
@@ -125,10 +136,9 @@ function randomDefense(code='',open=false){
    const p=s.p.find(o=>o.i===z.i)
    if(!p)return false
    if(z.poison){if(z.poison%5===0)z.h-=z.venom;if(!--z.poison)z.venom=0}
-   if(z.h<=0){p.kills++;p.g+=z.boss?60:5;return false}
-   if(z.immune)z.immune--
-   if(z.freeze)z.freeze--
-   else z.d+=tdRoutes[z.i].length/(575-s.w*3)*(z.wet ? .72 : 1)
+   if(z.h<=0){p.kills++;p.g+=z.boss?60+5*(8+Math.floor(s.w/3)):5;return false}
+   z.d+=tdRoutes[z.i].length/(575-s.w*3)*(z.chill?(z.boss?.86:.6):1)
+   if(z.chill)z.chill--
    if(z.wet)z.wet--
    if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-(z.boss?5:1));s.leak=s.time;return false}
    Object.assign(z,tdPosition(z.i,z.d));return true

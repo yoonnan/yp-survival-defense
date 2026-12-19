@@ -86,6 +86,7 @@ for(let w=1;w<=30;w++){
  do tick();while(s.left)
  const bosses=s.z.filter(z=>z.boss)
  assert.equal(bosses.length,w%5===0?1:0)
+ if(w%5===0)assert.equal(s.z.length,1)
  if(bosses.length){
   assert.equal(bosses[0].kind,[10,10,11,11,15,12][w/5-1])
   s.z=bosses
@@ -119,5 +120,27 @@ for(let w=1;w<=30;w++){
   }
  }
  assert.deepEqual(p.quests,[0,0,0,0,0])
+ Math.random=original
+}
+for(const lv of [1,2,3,4,5])for(let e=0;e<6;e++){
+ const {s,input,add,tick}=create()
+ add(1);input(1,{k:'ready'})
+ const p=s.p[0]
+ p.g=2000
+ for(let rank=0;rank<6;rank++){
+  input(1,{k:'upgrade',e,rank})
+  input(1,{k:'upgrade',e,rank})
+ }
+ assert.equal(p.g,1000);assert.equal(p.boost[e],5)
+ p.towers[48]={lv,e,cd:0}
+ s.phase='fight'
+ const z={i:0,x:600,y:300,h:50000,d:0}
+ s.z=[z,{...z}]
+ Math.random=()=>0
+ tick()
+ assert.equal(!!z.wet,lv>=3&&e===0)
+ assert.equal(!!z.chill,lv>=3&&e===5)
+ assert.equal(!!z.poison,lv>=3&&e===4)
+ assert.equal(s.shots.length,lv>=3&&[1,2,3].includes(e)?2:1)
  Math.random=original
 }
