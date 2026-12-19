@@ -143,6 +143,30 @@ article:has(#gameMenu:not([hidden])){position:fixed;z-index:12;background:#06122
 #gameBack{width:auto;margin:0 5px 0 0;font-size:12px;padding:5px 10px}
 main:has(#gameMenu:not([hidden])) #tip{visibility:hidden}
 @media(max-width:620px){aside:has(#gameMenu:not([hidden])){max-width:360px;padding:14px}#gameList{grid-template-columns:1fr}#gameList canvas{height:94px;object-fit:cover}#gameList strong{margin-top:7px}#gameList em{margin-bottom:6px}}
+#tdSetup{display:block;text-align:center}
+#tdSetup h1{margin:6px 0 10px;color:#c7bfff}
+#tdSetup p{font-size:14px;line-height:1.55;color:#d4e6ee;margin:8px 0;word-break:keep-all}
+#tdSetup .tdFields{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#tdSetup button,#tdSetup input{padding:10px;min-width:0}
+#tdSetup #tdTest{background:#785793}
+#tdSetup #tdMessage{color:#ffd47c;min-height:18px}
+#tdSetup .tdElements,#tdPlay .tdElements{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.tdElements span{background:#122033;display:grid;place-items:center;gap:3px;padding:6px 0;font-size:13px;border-bottom:2px solid currentColor}
+.tdElements small{font-size:11px;letter-spacing:0;color:#d1e0ed}
+#tdPlay{display:block;margin-top:6px}
+#tdLine{align-items:center;background:#102130;padding:5px 9px;flex-wrap:wrap;min-height:45px;margin-bottom:5px}
+#tdInfo{flex:1;min-width:140px;line-height:1.55;color:#e8f3ff}
+#tdLine button{margin:0;padding:8px 11px}
+#tdLine button:disabled{opacity:.65}
+#tdSell{background:#863f4c}
+#tdSpeed button[aria-pressed=true]{color:#152b37;background:#ffdf88}
+#tdSpeed{gap:3px}
+#tdPlay .tdElements{margin-bottom:4px}
+main:has(#tdPlay:not([hidden])){width:min(98vw,123vh,1180px)}
+main:has(#tdPlay:not([hidden])) #tip{display:none}
+main:has(#tdPlay:not([hidden])) section>canvas{cursor:pointer;touch-action:manipulation}
+#tdSetup .tdFields input{width:100%}
+@media(max-width:630px){#tdSetup .tdElements,#tdPlay .tdElements{grid-template-columns:repeat(3,1fr)}#tdLine button{font-size:12px}#tdInfo{font-size:12px}}
 </style>
 <dialog id="draft" aria-labelledby="draftTitle"><small id="draftRound"></small><h2 id="draftTitle" tabindex="-1"></h2><div id="choices"></div><p id="countdown"></p><div id="timerLine"></div></dialog>
 <main><header><strong>YP SURVIVAL DEFENSE</strong><span id="hud">OUTPOST / 21</span><output id="wallet" hidden></output><button id="music" onclick="musicSwitch()">Music On</button><button id="sound" onclick="mute()">Sound On</button><button onclick="location.reload()">Lobby</button></header>
@@ -161,6 +185,21 @@ main:has(#gameMenu:not([hidden])) #tip{visibility:hidden}
 <button id="gameOne" onclick="showMenu(false)" aria-keyshortcuts="1"><canvas width="400" height="200" aria-hidden="true"></canvas><b>01</b><strong>YP SURVIVAL DEFENSE</strong><em id="firstDesc"></em><span id="firstGo"></span></button>
 <button id="gameTwo" onclick="previewNext()" aria-keyshortcuts="2"><canvas width="400" height="200" aria-hidden="true"></canvas><b>02</b><strong id="nextTitle"></strong><em id="nextDesc"></em><span id="nextGo"></span></button>
 </div><p id="gameNote" role="status"></p></div>
+<div id="tdSetup" hidden>
+<small>02　 /　 YP RANDOM DEFENSE</small>
+<h1 id="tdTitle"></h1>
+<div class="tdElements"></div>
+<p id="tdRules"></p>
+<input maxlength="10" id="tdNick" autocomplete="off">
+<div class="tdFields">
+<button id="tdSolo" class="go" onclick="tdJoin('solo')"></button>
+<button id="tdTest" onclick="join('test')"></button>
+<button id="tdRandom" onclick="tdJoin('random')"></button>
+<button id="tdCreate" onclick="tdJoin('create')"></button>
+<input id="tdCode" maxlength="6" inputmode="numeric">
+<button id="tdJoin" onclick="tdJoin('join')"></button>
+</div>
+<p id="tdMessage" role="status"></p></div>
 <div id="setup" hidden><small>✦　ZOMBIE WATCH　✦</small><h1>YP SURVIVAL DEFENSE</h1>
 <div id="difficulty"><button id="normalBtn" onclick="chooseHard(false)"></button><button id="hardBtn" onclick="chooseHard(true)"></button></div><small id="modeHint"></small>
 <div id="pace" role="group" aria-labelledby="paceLabel"><span id="paceLabel"></span><button id="pace1" onclick="choosePace(1)" aria-pressed="true">1×</button><button id="pace2" onclick="choosePace(2)" aria-pressed="false">2×</button></div>
@@ -174,8 +213,9 @@ main:has(#gameMenu:not([hidden])) #tip{visibility:hidden}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V66</span></aside></article></section>
-<div id="botInfo" hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V67</span></aside></article></section>
+<div id="tdPlay" hidden><div id="tdLine"><span id="tdInfo"></span><div id="tdSpeed" hidden><button value="1" aria-pressed="true" onclick="tdRate(1)">1×</button><button value="2" onclick="tdRate(2)">2×</button><button value="3" onclick="tdRate(3)">3×</button></div><button id="tdSell" hidden onclick="tdSell()"></button><button id="tdReady" class="go" onclick="if(['won','lost'].includes(s.phase))location.reload();else send({k:'ready'})"></button></div><div class="tdElements"></div></div>
+<div id="botInfo"  hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
 const dashTicks=100,dashDistance=144,rollTicks=8
@@ -1192,15 +1232,348 @@ $('#normalBtn').setAttribute('aria-pressed',!value)
 $('#hardBtn').setAttribute('aria-pressed',value)
 $('#modeHint').textContent=value?tr('Enemy HP +35% · Tier III · Guardian ×1 · Invites follow host','적 체력 +35% · 3단계 방어시설 · 지킴이 1회 · 초대 시 방장 설정'):tr('Standard rules · Invites follow the host','기본 난이도 · 초대 입장 시 방장 설정 적용')
 }
+// Fixed 20 Hz simulation shared by the browser and Node.
+const tdColors=['#6acbff','#ff794c','#7effbf','#ffe15d','#b2ee56','#cfa9ff']
+const tdCenters=[[788,288],[172,288],[480,124],[480,452]]
+const tdRoutes=tdCenters.map(([x,y],i)=>{
+ const a=i===0?0:i===1?4:i===2?6:2
+ const ring=[[128,0],[128,94],[0,94],[-128,94],[-128,0],[-128,-94],[0,-94],[128,-94]]
+ let points=[[ [960,288],[0,288],[480,0],[480,576] ][i]]
+ for(let j=0;j<=8;j++){
+  let [u,v]=ring[(a+j)%8];points.push([x+u,y+v])
+ }
+ points.push([480,288])
+ let length=0,segments=points.slice(1).map(([u,v],j)=>{
+  let [x,y]=points[j],d=Math.hypot(u-x,v-y);length+=d
+  return {x,y,dx:(u-x)/d,dy:(v-y)/d,d,end:length}
+ })
+ const pads=Array.from({length:16},(_,j)=>({x:x+[-82,-32,32,82][j%4],y:y+[-61,-24,24,61][j>>2]}))
+ return {length,points,segments,pads}
+})
+function tdPosition(i,d){
+ const route=tdRoutes[i],q=route.segments.find(o=>o.end>=d)
+ if(!q)return {x:480,y:288}
+ const k=d+q.d-q.end
+ return {x:q.x+q.dx*k,y:q.y+q.dy*k}
+}
+function tdRange(t){return 112+t.lv*10}
+function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
+function tdHealth(w){return Math.round(49+18*w+3.9*w*w)}
+function randomDefense(code='',open=false){
+ let uid=0
+ const s={td:true,code,open,phase:'wait',w:1,t:0,hp:500,lives:20,p:[],z:[],shots:[],signals:[],left:0,time:0}
+ function add(id,name){
+  if(s.phase!=='wait'||s.p.length>=4)return
+  let i=[0,1,2,3].find(j=>!s.p.some(p=>p.i===j))
+  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,ready:false,towers:Array(16).fill(null),u:{},kills:0})
+ }
+ function prep(){
+  s.phase='prep';s.t=s.w===1?600:360
+  for(let p of s.p)p.ready=false
+ }
+ function input(id,m){
+  let p=s.p.find(o=>o.id===id)
+  if(!p||p.away||!m)return
+  if(s.phase==='wait'){
+   if(m.k==='ready'&&p===s.p[0]&&(!code||s.p.length>=2)&&!s.p.some(v=>v.away))prep()
+   return
+  }
+  if(!['prep','fight'].includes(s.phase))return
+  if(m.k==='ready'&&s.phase==='prep'){p.ready=!p.ready;return}
+  if(!Number.isInteger(m.slot)||m.slot<0||m.slot>=16)return
+  let t=p.towers[m.slot]
+  if(m.k==='build'&&!t&&p.g>=100){
+   p.g-=100;p.towers[m.slot]={id:++uid,e:Math.floor(Math.random()*6),lv:1,a:0,cd:0}
+   return
+  }
+  if(!t||m.uid!==t.id)return
+  if(m.k==='sell'){
+   p.g+=50*2**(t.lv-1);p.towers[m.slot]=null
+  }
+  if(m.k==='merge'&&Number.isInteger(m.from)&&m.from!==m.slot){
+   let a=p.towers[m.from]
+   if(!a||a.id!==m.source||a.e!==t.e||a.lv!==t.lv||t.lv>=5)return
+   p.towers[m.from]=null;t.lv++;t.id=++uid;t.cd=0
+  }
+ }
+ function spawn(){
+  const boss=s.w%10===0&&s.left===1,h=tdHealth(s.w)*(boss?6:1)
+  const kind=boss?9+s.w/10:(s.w-1)%10
+  for(let p of s.p)s.z.push({id:++uid,i:p.i,d:0,kind,boss,runner:kind===1,h,max:h,...tdPosition(p.i,0)})
+  s.left--;s.t=12
+ }
+ function shoot(p,t,slot,enemies){
+  if(t.cd>0&&--t.cd>0)return
+  let {x,y}=tdRoutes[p.i].pads[slot]
+  let z=enemies.find(o=>o.h>0&&Math.hypot(o.x-x,o.y-y)<=tdRange(t))
+  if(!z)return
+  const power=tdPower(t)
+  t.a=Math.atan2(z.y-y,z.x-x);t.cd=[10,14,5,12,11,12][t.e]
+  function strike(o,m,from){
+   o.h-=Math.round(power*m)
+   s.shots.push({x:from.x,y:from.y,u:o.x,v:o.y,e:t.e,t:4,i:p.i})
+  }
+  strike(z,1,{x,y})
+  if(t.e===0)z.wet=25
+  if(t.e===1)for(let o of enemies)if(o!==z&&o.h>0&&Math.hypot(z.x-o.x,z.y-o.y)<66)strike(o,.55,z)
+  if(t.e===3){
+   let last=z,seen=new Set([z])
+   for(let j=0;j<2;j++){
+    let o=enemies.find(q=>!seen.has(q)&&q.h>0&&Math.hypot(q.x-last.x,q.y-last.y)<105)
+    if(!o)break
+    strike(o,.7,last);seen.add(o);last=o
+   }
+  }
+  if(t.e===4){z.poison=30;z.venom=Math.max(z.venom||0,Math.ceil(power*.16))}
+  if(t.e===5&&!z.immune){z.freeze=z.boss?4:10;z.immune=45}
+ }
+ function tick(){
+  if(!['prep','fight'].includes(s.phase))return
+  s.time++;s.shots=s.shots.filter(o=>--o.t>0)
+  if(s.phase==='prep'){
+   if(--s.t>0&&!s.p.every(p=>p.ready))return
+   s.phase='fight';s.left=9+Math.floor(s.w/3);s.t=0
+  }
+  if(s.left&&--s.t<=0)spawn()
+  for(let p of s.p){
+   const list=s.z.filter(z=>z.i===p.i).sort((a,b)=>b.d-a.d)
+   p.towers.forEach((t,i)=>{if(t)shoot(p,t,i,list)})
+  }
+  s.z=s.z.filter(z=>{
+   const p=s.p.find(o=>o.i===z.i)
+   if(!p)return false
+   if(z.poison){if(z.poison%5===0)z.h-=z.venom;if(!--z.poison)z.venom=0}
+   if(z.h<=0){p.kills++;p.g+=z.boss?60:5;return false}
+   if(z.immune)z.immune--
+   if(z.freeze)z.freeze--
+   else z.d+=tdRoutes[z.i].length/(320-s.w*2)*(z.wet ? .72 : 1)
+   if(z.wet)z.wet--
+   if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-1);s.leak=s.time;return false}
+   Object.assign(z,tdPosition(z.i,z.d));return true
+  })
+  s.hp=s.lives*25
+  if(!s.lives){s.phase='lost';return}
+  if(!s.left&&!s.z.length){
+   if(s.w===30){s.phase='won';return}
+   for(let p of s.p)p.g+=135
+   s.w++;prep()
+  }
+ }
+ return {s,add,input,tick}
+}
+if(typeof module!=='undefined')module.exports=randomDefense
+
+let tdMenu=false,tdTestMode=false,tdSelected=null,tdHover=-1,tdSpeed=1,tdSeen=0,tdEvent=0,tdClock=0,tdTrack
+const tdLaneColor=['#7fffe1','#ffd075','#9ccaff','#eda6ff']
+function tdDir(i){return tr(['EAST','WEST','NORTH','SOUTH'][i],['동','서','북','남'][i])}
+function tdName(i){return tr(['Water','Fire','Wind','Bolt','Nature','Ice'][i],['물','불','바람','번개','풀','얼음'][i])}
+function tdText(){
+ for(let el of document.querySelectorAll('.tdElements')){
+  el.innerHTML=tdColors.map((col,i)=>'<span style="color:'+col+'">'+tdName(i)+'<small>'+tr(['Slow','Blast','Rapid','Chain','Poison','Freeze'][i],['둔화','폭발','속사','연쇄','중독','빙결'][i])+'</small></span>').join('')
+ }
+ $('#tdTitle').textContent=tr('Random Tower Defense','랜덤 타워 디펜스')
+ $('#tdRules').innerHTML=tr('30 waves · 1 lane per player · 20 shared lives<br>Click a + pad to summon for 100G. Select two matching towers to merge.<br>Each enemy reaching YP costs one life.','30라운드 · 1인 1라인 · 공동 라이프 20<br>빈 + 칸을 누르면 100G로 랜덤 소환! 같은 속성·레벨 2개를 눌러 합성하세요.<br>몬스터가 YP 센터에 도착할 때마다 라이프가 1씩 줄어듭니다.')
+ $('#tdNick').placeholder=tr('Nickname','닉네임')
+ $('#tdSolo').textContent=tr('Normal · Solo','일반 모드 · 혼자 플레이')
+ $('#tdTest').textContent=tr('Test · 1–3×','테스트 모드 · 1~3배')
+ $('#tdRandom').textContent=tr('Quick match','랜덤 매칭')
+ $('#tdCreate').textContent=tr('Create room','초대방 생성')
+ $('#tdCode').placeholder=tr('6-digit room code','초대코드 6자리')
+ $('#tdJoin').textContent=tr('Join room','코드로 입장')
+ $('#tdReady').textContent=tr('Ready','준비 완료')
+}
+function tdJoin(mode){
+ wake();offline=false;$('#tdMessage').textContent=''
+ let name=$('#tdNick').value.trim()||'Ranger'
+ try{localStorage.setItem('td.nick',name)}catch{}
+ if(mode==='solo'||mode==='test'){
+  tdTestMode=mode==='test';g=randomDefense();s=g.s;id='me'
+  g.add(id,name);g.input(id,{k:'ready'});$('article').hidden=true
+  tdUpdate();return
+ }
+ let code=$('#tdCode').value.trim(),key=''
+ if(mode==='join'){
+  if(!/^\d{6}$/.test(code)){$('#tdMessage').textContent=tr('Enter six digits.','초대코드 6자리를 입력하세요.');return}
+  try{key=sessionStorage.getItem('ypSeat'+code)||localStorage.getItem('ypSeat'+code)}catch{}
+ }
+ $('#tdMessage').textContent=tr('Connecting…','연결 중…')
+ connect(key?'resume':mode,code,key)
+}
+function tdRate(i){
+ if(!tdTestMode)return
+ tdSpeed=i
+ for(let btn of $('#tdSpeed').children)btn.setAttribute('aria-pressed',btn.value===String(i))
+}
+function tdPlayer(){return s.p.find(o=>o.id===id)}
+function tdSlot(){
+ let p=tdPlayer()
+ return p?tdRoutes[p.i].pads.findIndex(o=>Math.abs(mx-o.x)<=22&&Math.abs(my-o.y)<=18):-1
+}
+function tdMatch(a,b){return a&&b&&a.id!==b.id&&a.e===b.e&&a.lv===b.lv&&a.lv<5}
+function tdClick(){
+ let p=tdPlayer(),slot=tdSlot()
+ if(!p||!['prep','fight'].includes(s.phase))return
+ if(slot<0){tdSelected=null;return}
+ let t=p.towers[slot],a=p.towers[tdSelected]
+ if(!t){
+  if(a){tdSelected=null;return}
+  send({k:'build',slot})
+ }else if(tdMatch(a,t)){
+  send({k:'merge',from:tdSelected,source:a.id,slot,uid:t.id});tdSelected=null
+ }else tdSelected=a===t?null:slot
+}
+function tdSell(){
+ const t=tdPlayer()?.towers[tdSelected]
+ if(t&&confirm(tr('Sell this tower for ','이 타워를 ')+50*2**(t.lv-1)+tr('G?','G에 판매할까요?'))){
+  send({k:'sell',uid:t.id,slot:tdSelected});tdSelected=null
+ }
+}
+function tdUpdate(){
+ const p=tdPlayer()
+ if(!p)return
+ const wait=s.phase==='wait',end=s.phase==='lost'||s.phase==='won',host=p===s.p[0]
+ $('#tdPlay').hidden=false;$('#tdSpeed').hidden=!tdTestMode
+ $('#wallet').hidden=false;$('#wallet').textContent=p.g+' G'
+ $('#hud').textContent=(s.code?'#'+s.code+'  ·  ':'')+tdDir(p.i)+tr(' lane','쪽 라인')+'  ·  '+s.p.length+'/4  ·  '+tr('Kills ','처치 ')+p.kills
+ let btn=$('#tdReady')
+ btn.hidden=s.phase==='fight'
+ btn.disabled=wait&&(!host||s.p.length<2||s.p.some(o=>o.away))
+ btn.textContent=end?tr('Back to lobby','로비로'):wait?host?tr('Start (2–4)','시작 (2~4인)'):tr('Waiting for host','방장 대기 중'):p.ready?tr('Cancel ready','준비 취소'):tr('Ready ↵','준비 완료 ↵')
+ let t=p.towers[tdSelected],num=t?p.towers.filter(q=>tdMatch(q,t)).length:0
+ $('#tdSell').hidden=!t||end
+ if(t)$('#tdSell').textContent=tr('Sell ','판매 ')+50*2**(t.lv-1)+'G'
+ $('#tdInfo').textContent=wait?tr('Invite friends with the code above. The host starts with 2–4 players.','위 초대코드를 공유하세요. 2~4명이 모이면 방장이 시작할 수 있어요.'):end?tr('Run complete','게임 종료'):t?tdName(t.e)+' Lv.'+t.lv+' · '+tr('ATK ','공격 ')+tdPower(t)+' · '+tr('Range ','사거리 ')+tdRange(t)+'  /  '+(t.lv===5?'MAX':num?tr('Select a glowing match to merge','빛나는 타워를 눌러 합성'):tr('No match · click again to cancel','합성 대상 없음 · 다시 눌러 취소')):tr('Click + to summon (100G) · Click two of the same element and level to merge','+ 칸 클릭으로 소환 (100G) · 같은 속성·레벨 두 개를 클릭해 합성')
+ if(tdSeen!==p.g){if(tdSeen>p.g)coinSound();tdSeen=p.g}
+ if(s.time!==tdClock&&s.shots.some(o=>o.i===p.i&&o.t===4)&&s.time-tdEvent>4){turretSound(1);tdEvent=s.time}
+ tdClock=s.time
+ syncScore()
+}
+function tdBoard(){
+ if(tdTrack)return c.drawImage(tdTrack,0,0)
+ c.save()
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++)c.drawImage(bg,120,85,320,192,i*320,j*192,320,192)
+ rect(0,0,960,576,'#10253240')
+ for(let [i,r] of tdRoutes.entries()){
+  let col=tdLaneColor[i]
+  c.lineJoin='round'
+  for(let [w,color] of [[39,'#17272d'],[35,'#ab8960'],[29,'#796144']]){
+   c.beginPath();for(let [x,y] of r.points)c.lineTo(x,y)
+   c.strokeStyle=color;c.lineWidth=w;c.stroke()
+  }
+  for(let seg of r.segments){
+   c.save();c.translate(seg.x,seg.y);c.rotate(Math.atan2(seg.dy,seg.dx))
+   for(let j=1;j<seg.d;j+=6)rect(j,Math.sin(j*34)*11,4,3,'#e9cc8a25')
+   for(let j=24;j<seg.d-4;j+=54)poly(col+'b8',j-5,-6,j+3,0,j-5,6,j-1,0)
+   c.restore()
+  }
+  for(let {x,y} of r.pads){
+   rect(x-20,y-15,40,33,'#0a1921');rect(x-18,y-14,36,29,'#607879');rect(x-16,y-12,32,25,'#274044')
+   rect(x-10,y-1,20,3,col);rect(x-2,y-9,4,19,col)
+  }
+ }
+ c.restore()
+ tdTrack=document.createElement('canvas');tdTrack.width=960;tdTrack.height=576
+ tdTrack.getContext('2d').drawImage(cv,0,0)
+}
+function tdTower(x,y,t){
+ const col=tdColors[t.e]
+ c.save();c.translate(x,y)
+ oval(0,1,21,15,'#091523');oval(0,1,19,13,col)
+ if(t.lv>=4){c.shadowColor=col;c.shadowBlur=10}
+ c.save();c.scale(.51,.51);turret({x:0,y:0,a:t.a,cd:t.cd,lv:Math.min(3,t.lv)});c.restore()
+ c.shadowBlur=0
+ if(t.lv>=4)for(let j of [-1,1])poly(col,j*12,0,j*20,-16,j*17,1)
+ if(t.lv===5)poly('#ffde79',-9,-16,-10,-23,-4,-20,0,-26,4,-20,10,-23,9,-16)
+ rect(-10,4,20,12,'#091425')
+ c.font='bold 12px monospace';c.textAlign='center';c.fillStyle=col;c.fillText(t.lv,0,14)
+ sprite(0,-3,['...w.../..www../..waw../.waaaw./.wwaaw./..www..','...w.../..wa.../.wwa.w./.waaaw./.waaww./..www..','...www./.....w./.wwwww./......./.wwww../....w..','...www./..www../.wwwww./...ww../..ww.../.w.....','...www./..waaw./.waaww./.waww../.www.../w......','w..w..w/.w.w.w./wwwwwww/..www../.w.w.w./w..w..w'][t.e],{w:col,a:'#fff'},2)
+ c.restore()
+}
+function tdLabel(x,y,str,color='#fff4d3',size=15,width=300){
+ c.font='bold '+size+'px Arial,sans-serif';c.textAlign='center';c.fillStyle='#06121d';c.fillText(str,x,y+2,width);c.fillStyle=color;c.fillText(str,x,y,width)
+}
+function tdDraw(){
+ const me=tdPlayer()
+ if(!me)return
+ tdBoard()
+ let select=me.towers[tdSelected],hover=overMap?tdSlot():-1
+ for(let i=0;i<4;i++){
+  let p=s.p.find(o=>o.i===i),[x,y]=tdCenters[i],col=tdLaneColor[i]
+  if(!p){
+   rect(x-149,y-115,298,230,'#07182eb0')
+   rect(x-66,y-16,132,32,'#0d182ced')
+   tdLabel(x,y+5,tdDir(i)+tr(' · CLOSED',' · 미사용'),'#96aebf')
+   continue
+  }
+  for(let [j,pad] of tdRoutes[i].pads.entries()){
+   let t=p.towers[j]
+   if(t)tdTower(pad.x,pad.y,t)
+   if(me===p&&(j===hover||j===tdSelected||tdMatch(select,t))){
+    c.strokeStyle=tdMatch(select,t)?'#ffe365':'#fff';c.lineWidth=3;c.strokeRect(pad.x-20,pad.y-16,40,32)
+   }
+  }
+ }
+ if(select){
+  let o=tdRoutes[me.i].pads[tdSelected]
+  c.beginPath();c.arc(o.x,o.y,tdRange(select),0,Math.PI*2);c.fillStyle='#bceaff19';c.fill();c.strokeStyle=tdColors[select.e];c.lineWidth=1;c.stroke()
+ }
+ for(let z of s.z){
+  c.save();c.translate(Math.round(z.x),Math.round(z.y))
+  if(z.freeze||z.wet||z.poison)oval(0,6,17,11,z.freeze?'#d2faff':z.wet?'#4dcfff':'#affa57')
+  c.save();let scale=z.boss?.37:.55;c.scale(scale,scale);monster({...z,x:0,y:0});c.restore()
+  bar(0,z.boss?-28:-20,z.h/z.max,z.boss?46:26);c.restore()
+ }
+ for(let f of s.shots){
+  c.save();c.globalAlpha=f.t/4;c.lineWidth=2;c.strokeStyle=tdColors[f.e]
+  c.beginPath();c.moveTo(f.x,f.y);if(f.e===3)c.lineTo((f.x+f.u)/2+9,(f.y+f.v)/2-9);c.lineTo(f.u,f.v);c.stroke()
+  oval(f.u,f.v,7,7,tdColors[f.e]);rect(f.u-2,f.v-2,4,4,'white');c.restore()
+ }
+ c.save();c.translate(480,302);c.scale(.67,.67);base(0,0);c.restore()
+ rect(423,331,114,28,'#08192a');tdLabel(480,351,'♥ '+s.lives+' / 20','#ff9d98',18)
+ for(let [i,[x,y]] of [[785,144],[175,144],[480,14],[480,562]].entries()){
+  let p=s.p.find(o=>o.i===i)
+  if(!p)continue
+  rect(x-117,y-13,234,25,'#0d1c2cf2')
+  tdLabel(x,y+5,tdDir(i)+' · '+p.name+(p===me?tr(' (YOU)',' (나)'):'')+(p.away?' …':p.ready&&s.phase==='prep'?' ✓':''),tdLaneColor[i],14,224)
+ }
+ for(let [x,y] of [[16,14],[714,14],[16,461],[714,461]]){
+  rect(x,y,230,99,'#091829eb');rect(x,y,230,3,'#69919c')
+ }
+ tdLabel(131,44,'WAVE   '+String(s.w).padStart(2,'0')+' / 30','#ffe9ac',22)
+ tdLabel(131,73,s.phase==='wait'?tr('WAITING','입장 대기'):s.phase==='prep'?tr('PREP  ','정비 중  ')+Math.ceil(s.t/20)+'s':s.phase==='fight'?tr('INCOMING','방어 중'):tr('FINISHED','종료'),'#7df9cd',18)
+ tdLabel(131,98,'HP  '+tdHealth(s.w)+(s.w%10===0?'  ·  BOSS ×6':''),'#c0d8ff',14)
+ tdLabel(829,43,tdDir(me.i)+tr(' LANE','쪽 라인'),tdLaneColor[me.i],20)
+ tdLabel(829,74,me.g+' G','#ffdc73',22)
+ tdLabel(829,98,tr('Summon 100G','랜덤 소환 100G'),'#d1ebee')
+ tdLabel(131,488,tr('ON YOUR LANE','내 라인 남은 적'),'#9ab7cb')
+ tdLabel(131,518,s.left+s.z.filter(o=>o.i===me.i).length+'', '#ffbe84',24)
+ tdLabel(131,544,tr('Defeated ','누적 처치 ')+me.kills)
+ tdLabel(829,488,tr('TOWERS','내 타워'),'#9ab7cb')
+ tdLabel(829,518,me.towers.filter(Boolean).length+' / 16','#d3bcff',23)
+ tdLabel(829,544,select?tdName(select.e)+' Lv.'+select.lv:tr('Click + to summon','+ 칸을 눌러 소환'))
+ if(s.time-s.leak<6){c.lineWidth=8;c.strokeStyle='#ff5354';c.strokeRect(0,0,960,576)}
+ if(s.phase==='won'||s.phase==='lost'){
+  rect(202,228,556,115,'#071729f7')
+  tdLabel(480,278,s.phase==='won'?tr('VICTORY','30라운드 방어 성공!'):tr('GAME OVER','방어 실패'),s.phase==='won'?'#85ffce':'#ff9581',32)
+  tdLabel(480,316,'WAVE '+s.w+'   ·   '+me.kills+tr(' kills','마리 처치'))
+ }
+}
+
 function showMenu(menu){
+ if(tdMenu){source?.close();clearTimeout(retryTimer)}
+ tdMenu=false;$('#tdSetup').hidden=true
+
  $('#gameMenu').hidden=!menu;$('#setup').hidden=menu;$('#gameBack').hidden=menu
  $('#gameNote').textContent=''
  $('article').scrollTop=0
  if(menu)$('#gameOne').focus({preventScroll:true})
 }
 function previewNext(){
- $('#gameNote').textContent=tr('Game 02 is coming in a future update.','두 번째 게임은 추후 업데이트에서 열립니다.')
- $('#gameNote').scrollIntoView({block:'nearest'})
+ tdMenu=true;$('#gameMenu').hidden=true;$('#setup').hidden=true
+ $('#gameBack').hidden=false;$('#tdSetup').hidden=false
+ $('#tdMessage').textContent=''
+ try{$('#tdNick').value=localStorage.getItem('td.nick')||$('#nick').value}catch{}
+ $('article').scrollTop=0
 }
 function setLanguage(lang){
 ko=lang==='ko'
@@ -1208,10 +1581,10 @@ $('#gameTitle').textContent=tr('SELECT GAME','게임 선택')
 $('#gameBack').textContent=tr('◀ Games','◀ 게임 선택')
 $('#firstDesc').textContent=tr('Defend the base · 30 waves · 1–4 players','기지 방어 · 30라운드 · 1~4인')
 $('#firstGo').textContent=tr('Enter lobby  ▶','로비 입장  ▶')
-$('#nextTitle').textContent=tr('NEW SURVIVAL MODE','새로운 서바이벌')
-$('#nextDesc').textContent=tr('Same battlefield · New defense rules','같은 전장 · 새로운 방식의 디펜스')
-$('#nextGo').textContent=tr('Coming soon','준비 중')
-if($('#gameNote').textContent)previewNext()
+$('#nextTitle').textContent=tr('YP RANDOM DEFENSE','YP 랜덤 디펜스')
+$('#nextDesc').textContent=tr('Elemental towers · 30 waves · 1–4 players','속성 타워 합성 · 30라운드 · 1~4인')
+$('#nextGo').textContent=tr('Enter lobby  ▶','로비 입장  ▶')
+tdText()
 $('#paceLabel').textContent=tr('Game speed','게임 속도')
 $('#testGold').textContent=$('#soloGold').textContent=tr('Gold +20%','골드 +20%')
 $('#normalBtn').textContent=tr('Normal','노말')
@@ -1497,7 +1870,7 @@ $('#pin').value=''
 if(value!=='132'){
 $('#gateError').textContent=tr('Incorrect password.','비밀번호가 틀렸어요.')
 $('#pin').focus();return}
-$('#gate').close();startLocalTest()
+$('#gate').close();if(tdMenu)tdJoin('test');else startLocalTest()
 }
 function startLocalTest(){
 wake();source?.close()
@@ -1539,7 +1912,7 @@ function stopOnline(message){
 source?.close();clearTimeout(retryTimer)
 offline=true
 if(id){netNotice(message+tr(' · Select Lobby',' · 로비 버튼으로 돌아가기'));return}
-$('#msg').textContent=message;netNotice('')
+$(tdMenu?'#tdMessage':'#msg').textContent=message;netNotice('')
 }
 async function connect(mode,code,key){
 clearTimeout(retryTimer);source?.close()
@@ -1549,6 +1922,7 @@ function watch(ms){clearTimeout(timeout);timeout=setTimeout(()=>abort.abort(),ms
 watch(15000)
 try{
 let params=mode==='resume'?{mode,code}:{mode,name:playerName(),skin,code,pace,hard:hardChoice?1:0}
+if(tdMenu){params.td=1;params.name=$('#tdNick').value.trim()||'YP';params.hard=0;params.pace=1}
 let response=await fetch('/join?'+new URLSearchParams(params),{cache:'no-store',signal:abort.signal,headers:key?{Authorization:key}:{}})
 if(!response.ok)throw Error('stream')
 let reader=response.body.getReader(),decoder=new TextDecoder(),buf=''
@@ -1575,7 +1949,7 @@ lastSpend=null;id=v.id;token=v.token;key=v.key;code=v.code
 try{sessionStorage.setItem('ypSeat'+code,key);localStorage.setItem('ypSeat'+code,key)}catch{}
 lastMoveKey='';sentTimes.clear();visuals.clear();ack=dirSeq=moveSeq=0;lastDir=''
 }else if(v.p){
-s=v;if(lastSpend===null)lastSpend=s.p.find(o=>o.id===id)?.spendSeq||0;stamp=performance.now();receivePositions(stamp)
+s=v;if(lastSpend===null)lastSpend=s.p.find(o=>o.id===id)?.spendSeq||0;stamp=performance.now();if(!s.td)receivePositions(stamp)
 if(offline||retryAt){offline=false;retryAt=0;netNotice('')}
 $('article').hidden=true
 }else return stopOnline(tr('Invalid code or room unavailable.','코드가 잘못되었거나 입장할 수 없는 방입니다.'))
@@ -1716,6 +2090,12 @@ el.innerHTML='<span class="placeKey"><kbd>B</kbd>'+tr('Place selected','선택�
 }
 function pick(k){if(paused)return;closePing();build=build===k?'':k}
 onkeydown=e=>{
+if(s.td){
+ if(e.code==='Enter'&&!e.repeat){e.preventDefault();if(!$('#tdReady').disabled)$('#tdReady').click()}
+ if(e.code==='Escape')tdSelected=null
+ return
+}
+if(tdMenu)return
 if(!$('article').hidden&&!$('#gameMenu').hidden){
  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(['Digit1','Numpad1'].includes(e.code))showMenu(false)
@@ -1772,6 +2152,7 @@ if(!e.target.closest('input,textarea,[contenteditable="true"]'))e.preventDefault
 },{capture:true})
 const snap=x=>Math.floor(x/48)*48+24
 cv.onmousedown=e=>{
+if(s.td){cv.onmousemove(e);if(e.button===0)tdClick();else tdSelected=null;return}
 if(paused)return
 cv.onmousemove(e)
 if(e.button===2){
@@ -2862,6 +3243,7 @@ if(sentTimes.size>64)sentTimes.delete(sentTimes.keys().next().value)
 send(m)
 }
 function pushDirection(){
+if(s.td)return
 if(!token||!['prep','fight'].includes(s.phase))return
 let p=s.p.find(p=>p.id===id)
 if(p)moveInput(p)
@@ -2913,6 +3295,7 @@ return {...p,x:v.x,y:v.y}
 try{draw(fraction)}finally{s.p=original}
 }
 function frame(){if(paused||offline)return;
+if(s.td){if(!token)for(let j=0;j<tdSpeed;j++)g.tick();tdUpdate();return}
 let p=s.p.find(p=>p.id===id)
 if(p){
 let prep=s.phase==='prep',wait=s.phase==='wait',end=['won','lost'].includes(s.phase)
@@ -3010,7 +3393,7 @@ b.classList.toggle('on',key===build)
 if(!token)stamp=performance.now()
 }
 let stamp=performance.now()
-function render(now){if(paused){requestAnimationFrame(render);return}advanceTest(now);if(token)drawNetwork(now,Math.max(0,Math.min(1,(now-stamp)/50)));else draw(localClock()?carry/50:Math.max(0,Math.min(1,(now-stamp)/50)));requestAnimationFrame(render)}
+function render(now){if(s.td){tdDraw();requestAnimationFrame(render);return}if(paused){requestAnimationFrame(render);return}advanceTest(now);if(token)drawNetwork(now,Math.max(0,Math.min(1,(now-stamp)/50)));else draw(localClock()?carry/50:Math.max(0,Math.min(1,(now-stamp)/50)));requestAnimationFrame(render)}
 setInterval(()=>{if(!localClock())frame()},50)
 requestAnimationFrame(render)
 function gameCovers(){
@@ -3024,10 +3407,11 @@ function gameCovers(){
   actor(200+side*145,63,0,true)
  }
  $('#gameOne canvas').getContext('2d').drawImage(cv,0,0,400,200,0,0,400,200)
- rect(0,0,400,200,'#261858af')
- for(let i=0;i<50;i++)rect(i*73%400,i*37%200,3,3,'#c1b9ff99')
- oval(200,109,57,57,'#120d32');oval(200,105,54,54,'#af90ef');oval(200,105,49,49,'#231b48')
- sprite(200,116,'..wwwww../.wwaaaww./.aa...ww./.....ww../....ww.../...ww..../...aa..../........./...ww..../...aa....',{w:'#fff3e0',a:'#b098ff'},7)
+ rect(0,0,400,200,'#26185899')
+ for(let i=0;i<6;i++){
+  let x=200+Math.cos(Math.PI*i/3)*131,y=103+Math.sin(Math.PI*i/3)*73
+  c.save();c.translate(x,y);c.scale(1.55,1.55);tdTower(0,0,{e:i,lv:1+i%5,a:i*Math.PI/3,cd:0});c.restore()
+ }
  $('#gameTwo canvas').getContext('2d').drawImage(cv,0,0,400,200,0,0,400,200)
  c.restore()
 }

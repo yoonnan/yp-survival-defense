@@ -1,4 +1,5 @@
 const http=require('node:http'),game=require('./engine'),html=require('fs').readFileSync(__dirname+'/Camp.html'),{randomUUID,randomInt}=require('crypto')
+const randomDefense=require('./random-defense')
 const rooms=new Map(),users=new Map(),seats=new Map(),grace=120000
 function log(event,r,detail={}){
 console.log(JSON.stringify({time:new Date().toISOString(),event,match:r?.trace,wave:r?.s.w,phase:r?.s.phase,...detail}))
@@ -37,19 +38,19 @@ let q=url.searchParams
 if(url.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('Cache-Control','no-cache');return res.end(html)}
 if(url.pathname==='/join'){
 res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'})
-let pace=q.get('pace')==='2'?2:1,mode=q.get('mode'),hard=q.get('hard')==='1',r
+let td=q.get('td')==='1',pace=!td&&q.get('pace')==='2'?2:1,mode=q.get('mode'),hard=!td&&q.get('hard')==='1',r
 if(mode==='resume'){
 let u=seats.get(req.headers.authorization)
-if(!u||u.r.s.code!==q.get('code'))return res.end(packet({expired:true}))
+if(!u||!!u.r.s.td!==td||u.r.s.code!==q.get('code'))return res.end(packet({expired:true}))
 return attach(u,res)
 }
 if(mode==='join')r=rooms.get(q.get('code'))
 else if(mode==='random'||mode==='create'){
-if(mode==='random')r=[...rooms.values()].find(r=>r.s.open&&r.s.pace===pace&&r.s.hard===hard&&r.s.phase==='wait'&&r.s.p.length<4&&!r.s.p.some(p=>p.away))
+if(mode==='random')r=[...rooms.values()].find(r=>!!r.s.td===td&&r.s.open&&r.s.pace===pace&&r.s.hard===hard&&r.s.phase==='wait'&&r.s.p.length<4&&!r.s.p.some(p=>p.away))
 if(!r){let code;do code=String(randomInt(100000,1000000));while(rooms.has(code))
-r=game(code,mode==='random',undefined,false,hard);r.s.pace=pace;r.trace=randomUUID().slice(0,8);rooms.set(code,r)}
+r=td?randomDefense(code,mode==='random'):game(code,mode==='random',undefined,false,hard);r.s.pace=pace;r.trace=randomUUID().slice(0,8);rooms.set(code,r)}
 }
-if(!r||r.s.phase!=='wait'||r.s.p.length>=4)return res.end(packet({}))
+if(!r||!!r.s.td!==td||r.s.phase!=='wait'||r.s.p.length>=4)return res.end(packet({}))
 r.add(randomUUID(),q.get('name'),Number(q.get('skin')))
 let u={r,p:r.s.p.at(-1),key:randomUUID()}
 seats.set(u.key,u);return attach(u,res)
