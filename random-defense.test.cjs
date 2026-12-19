@@ -93,3 +93,18 @@ for(let w=1;w<=30;w++){
   assert.equal(s.lives,15)
  }
 }
+{
+ const {s,add,input}=create('123456')
+ add(1);add(2);input(1,{k:'ready'})
+ const p=s.p[0]
+ for(let i=0;i<4;i++)p.towers[i]={id:100+i,lv:i+2,e:i}
+ input(1,{k:'build',slot:4})
+ assert.equal(p.g,1100);assert.equal(s.p[1].g,400)
+ input(1,{k:'sell',slot:4,uid:p.towers[4].id})
+ input(1,{k:'build',slot:4})
+ assert.equal(p.g,1050)
+ const q=s.p[1]
+ for(let [i,lv] of [1,2,3,4,4,4].entries())q.towers[i]={id:200+i,lv,e:1}
+ input(2,{k:'merge',slot:4,from:5,source:205,uid:204})
+ assert.equal(q.g,1200)
+}

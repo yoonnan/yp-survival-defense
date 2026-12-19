@@ -27,17 +27,25 @@ function tdPosition(i,d){
 function tdRange(t){return 158+t.lv*13}
 function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
 function tdHealth(w){return Math.round(1.3*Math.round(49+18*w+3.9*w*w))}
+const tdCollectionGold=800
+function tdOwnedLevels(p){return new Set(p.towers.filter(Boolean).map(t=>t.lv))}
 function randomDefense(code='',open=false){
  let uid=0
  const s={td:true,code,open,phase:'wait',w:1,t:0,hp:500,lives:20,p:[],z:[],shots:[],signals:[],left:0,time:0}
  function add(id,name){
   if(s.phase!=='wait'||s.p.length>=4)return
   let i=[0,1,2,3].find(j=>!s.p.some(p=>p.i===j))
-  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
+  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,collectionAt:null,ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
   s.phase='prep';s.t=s.w===1?600:360
   for(let p of s.p)p.ready=false
+ }
+ function checkCollection(p){
+  if(p.collectionAt==null&&tdOwnedLevels(p).size===5){
+   p.collectionAt=s.time
+   p.g+=tdCollectionGold
+  }
  }
  function input(id,m){
   let p=s.p.find(o=>o.id===id)
@@ -52,7 +60,7 @@ function randomDefense(code='',open=false){
   let t=p.towers[m.slot]
   if(m.k==='build'&&!t&&p.g>=100){
    p.g-=100;p.towers[m.slot]={id:++uid,e:Math.floor(Math.random()*6),lv:1,a:0,cd:0}
-   return
+   checkCollection(p);return
   }
   if(!t||m.uid!==t.id)return
   if(m.k==='sell'){
@@ -61,7 +69,7 @@ function randomDefense(code='',open=false){
   if(m.k==='merge'&&Number.isInteger(m.from)&&m.from!==m.slot){
    let a=p.towers[m.from]
    if(!a||a.id!==m.source||a.e!==t.e||a.lv!==t.lv||t.lv>=5)return
-   p.towers[m.from]=null;t.lv++;t.id=++uid;t.cd=0
+   p.towers[m.from]=null;t.lv++;t.id=++uid;t.cd=0;checkCollection(p)
   }
  }
  function spawn(){

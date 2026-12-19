@@ -213,7 +213,7 @@ main:has(#tdPlay:not([hidden])) section>canvas{cursor:pointer;touch-action:manip
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V71</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V72</span></aside></article></section>
 <div id="tdPlay" hidden><div id="tdLine"><span id="tdInfo"></span><div id="tdSpeed" hidden><button value="1" aria-pressed="true" onclick="tdRate(1)">1×</button><button value="2" onclick="tdRate(2)">2×</button><button value="3" onclick="tdRate(3)">3×</button></div><button id="tdSell" hidden onclick="tdSell()"></button><button id="tdReady" class="go" onclick="if(['won','lost'].includes(s.phase))location.reload();else send({k:'ready'})"></button></div><div class="tdElements"></div></div>
 <div id="botInfo"  hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
@@ -1261,17 +1261,25 @@ function tdPosition(i,d){
 function tdRange(t){return 158+t.lv*13}
 function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
 function tdHealth(w){return Math.round(1.3*Math.round(49+18*w+3.9*w*w))}
+const tdCollectionGold=800
+function tdOwnedLevels(p){return new Set(p.towers.filter(Boolean).map(t=>t.lv))}
 function randomDefense(code='',open=false){
  let uid=0
  const s={td:true,code,open,phase:'wait',w:1,t:0,hp:500,lives:20,p:[],z:[],shots:[],signals:[],left:0,time:0}
  function add(id,name){
   if(s.phase!=='wait'||s.p.length>=4)return
   let i=[0,1,2,3].find(j=>!s.p.some(p=>p.i===j))
-  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
+  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,collectionAt:null,ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
   s.phase='prep';s.t=s.w===1?600:360
   for(let p of s.p)p.ready=false
+ }
+ function checkCollection(p){
+  if(p.collectionAt==null&&tdOwnedLevels(p).size===5){
+   p.collectionAt=s.time
+   p.g+=tdCollectionGold
+  }
  }
  function input(id,m){
   let p=s.p.find(o=>o.id===id)
@@ -1286,7 +1294,7 @@ function randomDefense(code='',open=false){
   let t=p.towers[m.slot]
   if(m.k==='build'&&!t&&p.g>=100){
    p.g-=100;p.towers[m.slot]={id:++uid,e:Math.floor(Math.random()*6),lv:1,a:0,cd:0}
-   return
+   checkCollection(p);return
   }
   if(!t||m.uid!==t.id)return
   if(m.k==='sell'){
@@ -1295,7 +1303,7 @@ function randomDefense(code='',open=false){
   if(m.k==='merge'&&Number.isInteger(m.from)&&m.from!==m.slot){
    let a=p.towers[m.from]
    if(!a||a.id!==m.source||a.e!==t.e||a.lv!==t.lv||t.lv>=5)return
-   p.towers[m.from]=null;t.lv++;t.id=++uid;t.cd=0
+   p.towers[m.from]=null;t.lv++;t.id=++uid;t.cd=0;checkCollection(p)
   }
  }
  function spawn(){
@@ -1427,8 +1435,8 @@ function tdSlot(){
 }
 function tdMatch(a,b){return a&&b&&a.id!==b.id&&a.e===b.e&&a.lv===b.lv&&a.lv<5}
 function tdClick(){
- if(s.p.length>1&&mx<160&&my>=426&&my<=474){tdMove(mx<80?-1:1);return}
- if(s.p.length>1&&mx<160&&my>=485&&my<=540){tdMove(0);return}
+ if(s.p.length>1&&mx<160&&my>=482&&my<=521){tdMove(mx<80?-1:1);return}
+ if(s.p.length>1&&mx<160&&my>=528&&my<=568){tdMove(0);return}
  let p=tdPlayer(),slot=tdSlot()
  if(!p||!['prep','fight'].includes(s.phase))return
  if(slot<0){tdSelected=null;return}
@@ -1603,17 +1611,31 @@ function tdDraw(){
  tdLabel(70,236,tdDir(i)+tr(' LANE','쪽 라인'),col,18)
  tdLabel(70,262,p.name,'#fff',16,115)
  tdLabel(70,288,mine?tr('YOU','내 구역'):tr('WATCHING','관전 중'),mine?col:'#ffca77',14)
- tdLabel(74,345,tr('Enemies ','남은 적  ')+(s.left+s.z.filter(o=>o.i===i).length),'#ffcf95',16)
- tdLabel(74,370,tr('Towers ','타워  ')+p.towers.filter(Boolean).length+' / 52','#dbccff',15)
- tdLabel(74,395,p.g+' G','#ffdf7a',17)
+ tdLabel(74,319,tr('Enemies ','남은 적  ')+(s.left+s.z.filter(o=>o.i===i).length),'#ffcf95',16)
+ tdLabel(74,341,tr('Towers ','타워  ')+p.towers.filter(Boolean).length+' / 52','#dbccff',15)
+ tdLabel(74,363,p.g+' G','#ffdf7a',17)
+ const levels=tdOwnedLevels(me),done=me.collectionAt!=null,reward='+'+tdCollectionGold+'G'
+ rect(8,374,146,101,done?'#153f3b':'#1c3045')
+ rect(8,374,146,3,done?'#67f8be':'#f5c66b')
+ tdLabel(81,395,tr('MY MISSION','내 미션')+'  '+(done?'5':levels.size)+'/5','#ffe4a2',15)
+ tdLabel(81,414,done?tr('Reward received','미션 완료! 지급됨'):tr('Own all levels','레벨별 1개씩 보유'),'#edf7ff',13,140)
+ for(let j=1;j<=5;j++){
+  const x=3+j*26,lit=done||levels.has(j)
+  rect(x-11,420,22,23,lit?'#79f3c5':'#0a192b')
+  tdLabel(x,437,String(j),lit?'#0b302e':'#92a8c3',15)
+ }
+ tdLabel(81,467,reward,'#ffd56a',19)
+ if(done&&s.time-me.collectionAt<65){
+  rect(397,12,326,42,'#0a2232f5')
+  tdLabel(560,40,tr('MISSION COMPLETE','미션 완료')+'   '+reward,'#ffdf76',19)
+ }
  if(s.p.length>1){
   for(let j=0;j<2;j++){
-   rect(9+j*75,426,68,48,'#29465c')
-   tdLabel(43+j*75,457,j?'▶':'◀',col,21)
+   rect(9+j*75,482,68,39,'#29465c')
+   tdLabel(43+j*75,508,j?'▶':'◀',col,19)
   }
-  rect(9,485,143,49,mine?'#183648':'#206156')
-  tdLabel(80,515,tr('My lane','내 구역')+'  ⌂','#dbfff4',16)
-  tdLabel(80,558,tr('←  Switch  →','←  구역 전환  →'),'#afd2df',13)
+  rect(9,528,143,40,mine?'#183648':'#206156')
+  tdLabel(80,554,tr('My lane','내 구역')+'  ⌂','#dbfff4',16)
  }
  if(tdSlide){
   let k=(performance.now()-tdSlide.start)/215
