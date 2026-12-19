@@ -27,7 +27,7 @@ const original=Math.random
  assert.equal(s.phase,'lost')
 }
 let make=create
-for(let n=1;n<=4;n++){
+for(const collect of [false,true])for(let n=1;n<=4;n++){
 let results=[]
 for(let trial=0;trial<12;trial++){
 let seed=trial+1;Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -37,9 +37,12 @@ input(1,{k:'ready'})
 let limit=40000
 while(!['lost','won'].includes(s.phase)&&--limit){
  if(s.phase==='prep')for(let p of s.p){
+ if(collect&&s.w>=16)for(let t of p.towers.filter(t=>t?.lv>=3).sort((a,b)=>b.lv-a.lv)){
+  if(p.g>=350)input(p.id,{k:'upgrade',e:t.e,rank:p.boost[t.e]})
+ }
  let a=p.towers,order=[48,49,50,51,...Array.from({length:48},(_,i)=>i)]
  for(let j=0;j<100;j++){
- let i=order.find(i=>{let t=a[i];return t&&t.lv<5&&a.some((b,k)=>b&&k!==i&&b.e===t.e&&t.lv===b.lv)})
+ let i=order.find(i=>{let t=a[i];return t&&(!collect||p.quests[t.lv-1]!=null||a.filter(b=>b&&b.lv===t.lv&&b.e===t.e).length>=3)&&t.lv<5&&a.some((b,k)=>b&&k!==i&&b.e===t.e&&t.lv===b.lv)})
  if(i>=0){
  let k=a.findIndex((t,k)=>k!==i&&t?.e===a[i].e&&t.lv===a[i].lv)
  input(p.id,{k:'merge',from:k,source:a[k].id,slot:i,uid:a[i].id});continue
@@ -54,8 +57,8 @@ while(!['lost','won'].includes(s.phase)&&--limit){
 assert.ok(limit>0);if(s.phase==="won")assert.equal(s.w,30)
 results.push(s.w+'-'+s.lives)
 }
-assert.ok(results.some(x=>x.startsWith("30-")&&x!=="30-0"))
-console.log(n,results.join(' '))
+if(collect)assert.ok(results.some(x=>x.startsWith("30-")&&x!=="30-0"))
+console.log(collect,n,results.join(' '))
 }
 Math.random=original
 {
@@ -91,7 +94,7 @@ for(let w=1;w<=30;w++){
   assert.equal(bosses[0].kind,[10,10,11,11,15,12][w/5-1])
   s.z=bosses
   for(let j=0;j<600&&s.phase==='fight';j++)tick()
-  assert.equal(s.lives,15)
+  assert.equal(s.lives,w===30?0:15)
  }
 }
 {
@@ -143,4 +146,15 @@ for(const lv of [1,2,3,4,5])for(let e=0;e<6;e++){
  assert.equal(!!z.poison,lv>=3&&e===4)
  assert.equal(s.shots.length,lv>=3&&[1,2,3].includes(e)?2:1)
  Math.random=original
+}
+for(let n=1;n<=4;n++)for(let hp of [1,6,20])for(let leak of [true,false]){
+ const {s,input,add,tick}=create()
+ for(let i=1;i<=n;i++)add(i)
+ input(1,{k:'ready'});s.w=30;s.lives=hp
+ for(let i=1;i<=n;i++)input(i,{k:'ready'})
+ tick()
+ for(const z of s.z)if(leak&&z.i===n-1)z.d=1e6;else z.h=0
+ tick()
+ assert.equal(s.phase,leak?'lost':'won')
+ assert.equal(s.lives,leak?0:hp)
 }

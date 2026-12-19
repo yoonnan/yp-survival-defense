@@ -140,7 +140,9 @@ function randomDefense(code='',open=false){
    z.d+=tdRoutes[z.i].length/(575-s.w*3)*(z.chill?(z.boss?.86:.6):1)
    if(z.chill)z.chill--
    if(z.wet)z.wet--
-   if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-(z.boss?5:1));s.leak=s.time;return false}
+   if(z.d>=tdRoutes[z.i].length){if(s.w===30&&z.boss){s.finalBreach=true;s.lives=0}
+    else s.lives=Math.max(0,s.lives-(z.boss?5:1))
+    s.leak=s.time;return false}
    Object.assign(z,tdPosition(z.i,z.d));return true
   })
   s.hp=s.lives*25
