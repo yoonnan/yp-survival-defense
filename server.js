@@ -35,7 +35,7 @@ http.createServer((req,res)=>{
 let url
 try{url=new URL(req.url,'http://localhost')}catch{return res.writeHead(400).end()}
 let q=url.searchParams
-if(url.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('X-YP-Version','69');res.setHeader('Cache-Control','no-store');return res.end(html)}
+if(url.pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('X-YP-Version','70');res.setHeader('Cache-Control','no-store');return res.end(html)}
 if(url.pathname==='/join'){
 res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'})
 let td=q.get('td')==='1',pace=!td&&q.get('pace')==='2'?2:1,mode=q.get('mode'),hard=!td&&q.get('hard')==='1',r

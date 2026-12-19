@@ -213,7 +213,7 @@ main:has(#tdPlay:not([hidden])) section>canvas{cursor:pointer;touch-action:manip
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V69</span></aside></article></section>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V70</span></aside></article></section>
 <div id="tdPlay" hidden><div id="tdLine"><span id="tdInfo"></span><div id="tdSpeed" hidden><button value="1" aria-pressed="true" onclick="tdRate(1)">1×</button><button value="2" onclick="tdRate(2)">2×</button><button value="3" onclick="tdRate(3)">3×</button></div><button id="tdSell" hidden onclick="tdSell()"></button><button id="tdReady" class="go" onclick="if(['won','lost'].includes(s.phase))location.reload();else send({k:'ready'})"></button></div><div class="tdElements"></div></div>
 <div id="botInfo"  hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
@@ -1234,8 +1234,9 @@ $('#modeHint').textContent=value?tr('Enemy HP +35% · Tier III · Guardian ×1 �
 }
 // Fixed 20 Hz simulation shared by the browser and Node.
 const tdColors=['#6acbff','#ff794c','#7effbf','#ffe15d','#b2ee56','#cfa9ff']
+const tdBosses={5:10,10:10,15:11,20:11,25:15,30:12}
 const tdRoutes=Array.from({length:4}).map(()=>{
- const points=[[560,576],[560,288]],pads=[]
+ const points=[[607,576],[607,325],[560,288]],pads=[]
  for(const [sx,sy] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
   const xy=(x,y)=>[560+sx*x,288+sy*y]
   points.push(xy(47,37),xy(337,37),xy(337,253),xy(47,253),xy(47,37),[560,288])
@@ -1243,7 +1244,7 @@ const tdRoutes=Array.from({length:4}).map(()=>{
    let [u,v]=xy(x,y);pads.push({x:u,y:v})
   }
  }
- points.push([193,288])
+ points.push([513,251],[409,251],[367,288],[193,288])
  pads.push({x:701,y:288},{x:837,y:288})
  for(let [x,y] of [[633,288],[487,288],[560,361],[560,215]])pads.push({x,y,core:true})
  let length=0,segments=points.slice(1).map(([u,v],j)=>{
@@ -1299,8 +1300,8 @@ function randomDefense(code='',open=false){
   }
  }
  function spawn(){
-  const boss=s.w%10===0&&s.left===1,h=tdHealth(s.w)*(boss?6:1)
-  const kind=boss?9+s.w/10:(s.w-1)%10
+  const boss=!!tdBosses[s.w]&&s.left===1,h=tdHealth(s.w)*(boss?4:1)
+  const kind=boss?tdBosses[s.w]:(s.w-1)%10
   for(let p of s.p)s.z.push({id:++uid,i:p.i,d:0,kind,boss,runner:kind===1,h,max:h,...tdPosition(p.i,0)})
   s.left--;s.t=12
  }
@@ -1350,7 +1351,7 @@ function randomDefense(code='',open=false){
    if(z.freeze)z.freeze--
    else z.d+=tdRoutes[z.i].length/(575-s.w*3)*(z.wet ? .72 : 1)
    if(z.wet)z.wet--
-   if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-1);s.leak=s.time;return false}
+   if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-(z.boss?5:1));s.leak=s.time;return false}
    Object.assign(z,tdPosition(z.i,z.d));return true
   })
   s.hp=s.lives*25
@@ -1368,13 +1369,15 @@ if(typeof module!=='undefined')module.exports=randomDefense
 let tdMenu=false,tdTestMode=false,tdSelected=null,tdHover=-1,tdSpeed=1,tdSeen=0,tdEvent=0,tdClock=0,tdTrack
 const tdLaneColor=['#7fffe1','#ffd075','#9ccaff','#eda6ff']
 function tdDir(i){return tr(['EAST','WEST','NORTH','SOUTH'][i],['동','서','북','남'][i])}
+const tdSkins=[5,0,3,4,2,1]
+function tdHeroName(i){let skin=tdSkins[i];return tr(roster[skin][0],heroNames[skin])}
 function tdName(i){return tr(['Water','Fire','Wind','Bolt','Nature','Ice'][i],['물','불','바람','번개','풀','얼음'][i])}
 function tdText(){
  for(let el of document.querySelectorAll('.tdElements')){
-  el.innerHTML=tdColors.map((col,i)=>'<span style="color:'+col+'">'+tdName(i)+'<small>'+tr(['Slow','Blast','Rapid','Chain','Poison','Freeze'][i],['둔화','폭발','속사','연쇄','중독','빙결'][i])+'</small></span>').join('')
+  el.innerHTML=tdColors.map((col,i)=>'<span style="color:'+col+'">'+tdHeroName(i)+'<small>'+tdName(i)+' · '+tr(['Slow','Blast','Rapid','Chain','Poison','Freeze'][i],['둔화','폭발','속사','연쇄','중독','빙결'][i])+'</small></span>').join('')
  }
  $('#tdTitle').textContent=tr('Random Tower Defense','랜덤 타워 디펜스')
- $('#tdRules').innerHTML=tr('30 waves · 1 lane per player · 20 shared lives<br>Click a + pad to summon for 100G. Select two matching towers to merge.<br>Each enemy reaching YP costs one life.','30라운드 · 1인 1라인 · 공동 라이프 20<br>빈 + 칸을 누르면 100G로 랜덤 소환! 같은 속성·레벨 2개를 눌러 합성하세요.<br>몬스터가 YP 센터에 도착할 때마다 라이프가 1씩 줄어듭니다.')
+ $('#tdRules').innerHTML=tr('30 waves · 1 lane per player · 20 shared lives<br>Click a + pad to summon for 100G. Select two matching towers to merge.<br>Boss every 5 waves · Normal −1 life / Boss −5 lives','30라운드 · 1인 1라인 · 공동 라이프 20<br>빈 + 칸을 누르면 100G로 랜덤 소환! 같은 속성·레벨 2개를 눌러 합성하세요.<br>5라운드마다 보스 출현 · 센터 도착 시 일반 −1 / 보스 −5')
  $('#tdNick').placeholder=tr('Nickname','닉네임')
  $('#tdSolo').textContent=tr('Normal · Solo','일반 모드 · 혼자 플레이')
  $('#tdTest').textContent=tr('Test · 1–3×','테스트 모드 · 1~3배')
@@ -1458,7 +1461,7 @@ function tdUpdate(){
  let t=p.towers[tdSelected],num=t?p.towers.filter(q=>tdMatch(q,t)).length:0
  $('#tdSell').hidden=!t||end
  if(t)$('#tdSell').textContent=tr('Sell ','판매 ')+50*2**(t.lv-1)+'G'
- $('#tdInfo').textContent=tdView()!==p?tr('Spectating · Home to return','관전 중 · Home 키로 내 구역 복귀'):wait?tr('Invite friends with the code above. The host starts with 2–4 players.','위 초대코드를 공유하세요. 2~4명이 모이면 방장이 시작할 수 있어요.'):end?tr('Run complete','게임 종료'):t?tdName(t.e)+' Lv.'+t.lv+' · '+tr('ATK ','공격 ')+tdPower(t)+' · '+tr('Range ','사거리 ')+tdRange(t)+'  /  '+(t.lv===5?'MAX':num?tr('Select a glowing match to merge','빛나는 타워를 눌러 합성'):tr('No match · click again to cancel','합성 대상 없음 · 다시 눌러 취소')):tr('Click + to summon (100G) · Click two of the same element and level to merge','+ 칸 클릭으로 소환 (100G) · 같은 속성·레벨 두 개를 클릭해 합성')
+ $('#tdInfo').textContent=tdView()!==p?tr('Spectating · Home to return','관전 중 · Home 키로 내 구역 복귀'):wait?tr('Invite friends with the code above. The host starts with 2–4 players.','위 초대코드를 공유하세요. 2~4명이 모이면 방장이 시작할 수 있어요.'):end?tr('Run complete','게임 종료'):t?tdHeroName(t.e)+' · '+tdName(t.e)+' Lv.'+t.lv+' · '+tr('ATK ','공격 ')+tdPower(t)+' · '+tr('Range ','사거리 ')+tdRange(t)+'  /  '+(t.lv===5?'MAX':num?tr('Select a glowing match to merge','빛나는 타워를 눌러 합성'):tr('No match · click again to cancel','합성 대상 없음 · 다시 눌러 취소')):tr('Click + to summon (100G) · Click two of the same element and level to merge','+ 칸 클릭으로 소환 (100G) · 같은 속성·레벨 두 개를 클릭해 합성')
  if(tdSeen!==p.g){if(tdSeen>p.g)coinSound();tdSeen=p.g}
  if(s.time!==tdClock&&s.shots.some(o=>o.i===p.i&&o.t===4)&&s.time-tdEvent>4){turretSound(1);tdEvent=s.time}
  tdClock=s.time
@@ -1497,69 +1500,18 @@ function tdBoard(){
  tdTrack.getContext('2d').drawImage(cv,0,0)
 }
 function tdTower(x,y,t){
- const col=tdColors[t.e],ink='#0a172b',white='#fffce4',time=performance.now()/1000
- c.save();c.translate(x,y)
- oval(0,11,26,12,ink);oval(0,8,24,11,'#40546a');oval(0,5,23,10,col);oval(0,4,20,9,'#14293d')
- for(let k of [-1,1]){
-  if(t.lv>=4)poly(col,12*k,6,26*k,-11,24*k,4,14*k,11)
-  rect(k*17-3,3,6,8,ink);rect(k*17-2,4,4,5,col)
- }
- c.save();c.translate(0,-7);c.scale(.91+.045*t.lv,.91+.045*t.lv)
- function line(color,w,...pts){
-  c.strokeStyle=color;c.lineWidth=w;c.beginPath()
-  for(let j=0;j<pts.length;j+=2)c.lineTo(pts[j],pts[j+1])
-  c.stroke()
- }
- if(t.e===0){
-  for(let k of [-1,1]){
-   line('#155590',7,k*9,13,k*17,0,k*17,-10)
-   line('#acf5ff',3,k*9,10,k*17,0,k*17,-10)
-   oval(k*17,-11,4,4,white)
-  }
-  poly('#147ccd',0,-21,12,-3,10,7,0,13,-10,7,-12,-3)
-  poly('#62dcff',0,-18,8,-2,3,7,-7,6,-9,-3)
-  oval(-4,-2,3,5,white)
- }else if(t.e===1){
-  poly('#ff4624',-17,4,-15,-15,-9,-8,0,-24,5,-8,13,-16,17,3,9,11,-9,11)
-  poly('#ffb21f',-10,5,-6,-7,-3,-2,2,-15,10,4,5,12,-6,11)
-  poly(white,-5,7,1,-5,5,8,0,12)
-  poly('#692e2b',-20,3,20,3,12,15,-12,15);rect(-19,3,38,4,'#ffcc74');rect(-9,10,18,3,'#fc7346')
- }else if(t.e===2){
-  rect(-5,-4,10,21,'#408d83');c.rotate(time*2.5)
-  for(let k=0;k<3;k++){
-   c.rotate(2*Math.PI/3);poly('#1f9987',0,0,-7,-12,-3,-22,13,-17,7,-13)
-   poly('#b0ffe0',0,0,-3,-19,13,-17,5,-12)
-  }
-  oval(0,0,7,7,ink);oval(0,0,4,4,white)
- }else if(t.e===3){
-  for(let k of [-1,1]){
-   rect(k*14-3,-9,6,23,'#8897b1')
-   for(let j=0;j<3;j++)rect(k*14-6,1+j*5,12,3,'#d48837')
-   oval(k*14,-10,6,6,'#ffaf24');oval(k*14,-11,4,4,white)
-  }
-  poly('#ffed4c',0,-22,11,-22,2,-6,11,-6,-6,15,-1,0,-10,0)
-  line(white,2,-14,-10,-7,-16,0,-10,7,-15,14,-10)
- }else if(t.e===4){
-  rect(-5,-6,10,21,'#88572b')
-  for(let k of [-1,1]){
-   poly('#54b943',0,12,k*16,9,k*22,-3,k*9,-1)
-   line('#d6ff73',2,0,12,k*16,2)
-  }
-  for(let j=0;j<5;j++){
-   let a=j*1.257-1.57
-   oval(10*Math.cos(a),-7+10*Math.sin(a),7,7,'#99e346')
-  }
-  oval(0,-7,8,8,'#984929');oval(0,-7,5,5,'#ffdc63')
- }else{
-  for(let k of [-1,1,0]){
-   let h=k?-12:-24
-   poly('#8663d6',k*9,14,k*10-7,0,k*18,h,k*10+7,0)
-   poly('#acf2ff',k*9,11,k*10-6,0,k*18,h)
-   line(white,2,k*18,h,k*10+5,0)
-  }
- }
+ const col=tdColors[t.e],skin=tdSkins[t.e],ink='#0a172b'
+ c.save();c.translate(x,y);c.imageSmoothingEnabled=false
+ oval(0,12,25,12,ink);oval(0,10,23,10,col);oval(0,9,20,8,'#25354b')
+ if(t.lv>=4)for(let k of [-1,1])poly(col,12*k,6,27*k,-15,23*k,3,13*k,12)
+ c.save();c.scale(Math.cos(t.a)<0?-1:1,1)
+ const bob=t.cd>3?-2:0
+ c.drawImage(portraits[skin],0,0,32,40,-16,-30+bob,32,40)
+ rect(9,-4+bob,11,7,ink);rect(11,-3+bob,8,4,col)
+ rect(17,-10+bob,4,18,ink)
+ oval(19,-10+bob,7,7,ink);oval(19,-10+bob,5,5,col);rect(17,-13+bob,3,3,'#fff')
  c.restore()
- if(t.lv===5)poly('#ffd262',-9,-26,-11,-35,-5,-31,0,-37,5,-31,11,-35,9,-26)
+ if(t.lv===5)poly('#ffcf48',-8,-28,-10,-36,-4,-33,0,-39,4,-33,10,-36,8,-28)
  rect(-12,9,24,15,ink);c.font='bold 14px monospace';c.textAlign='center';c.fillStyle=col;c.fillText(t.lv,0,21)
  c.restore()
 }
@@ -1632,8 +1584,8 @@ function tdDraw(){
   if(z.i!==i)continue
   c.save();c.translate(Math.round(z.x),Math.round(z.y))
   if(z.freeze||z.wet||z.poison)oval(0,6,17,11,z.freeze?'#d2faff':z.wet?'#4dcfff':'#affa57')
-  c.save();let scale=z.boss?.37:.55;c.scale(scale,scale);monster({...z,x:0,y:0});c.restore()
-  bar(0,z.boss?-28:-20,z.h/z.max,z.boss?46:26);c.restore()
+  c.save();let scale=z.boss?(z.kind===15?.65:.44):.55;c.scale(scale,scale);monster({...z,age:s.time,x:0,y:0});c.restore()
+  bar(0,z.boss?(z.kind===15?-57:-34):-20,z.h/z.max,z.boss?46:26);c.restore()
  }
  for(let f of s.shots){
   if(f.i!==i)continue
@@ -1643,7 +1595,7 @@ function tdDraw(){
  rect(0,0,162,4,col)
  tdLabel(81,36,'WAVE '+String(s.w).padStart(2,'0')+' / 30','#ffe6a7',19)
  tdLabel(81,65,s.phase==='wait'?tr('WAITING','입장 대기'):s.phase==='prep'?tr('PREP  ','정비 중  ')+Math.ceil(s.t/20)+'s':s.phase==='fight'?tr('DEFENSE','방어 중'):tr('END','종료'),col,17)
- tdLabel(81,89,'HP '+tdHealth(s.w)+(s.w%10===0?' · BOSS ×6':''),'#bdcfe0',13)
+ tdLabel(81,89,tdBosses[s.w]?tr('BOSS','보스')+' HP×4 · ♥ −5':'HP '+tdHealth(s.w),tdBosses[s.w]?'#ffad77':'#bdcfe0',14)
  rect(10,108,142,90,'#1b2d43')
  tdLabel(81,132,tr('YP CENTER','YP 센터 체력'),'#ffe4dc',15)
  tdLabel(81,163,'♥ '+s.lives+' / 20','#ff928b',22)

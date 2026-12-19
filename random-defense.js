@@ -1,7 +1,8 @@
 // Fixed 20 Hz simulation shared by the browser and Node.
 const tdColors=['#6acbff','#ff794c','#7effbf','#ffe15d','#b2ee56','#cfa9ff']
+const tdBosses={5:10,10:10,15:11,20:11,25:15,30:12}
 const tdRoutes=Array.from({length:4}).map(()=>{
- const points=[[560,576],[560,288]],pads=[]
+ const points=[[607,576],[607,325],[560,288]],pads=[]
  for(const [sx,sy] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
   const xy=(x,y)=>[560+sx*x,288+sy*y]
   points.push(xy(47,37),xy(337,37),xy(337,253),xy(47,253),xy(47,37),[560,288])
@@ -9,7 +10,7 @@ const tdRoutes=Array.from({length:4}).map(()=>{
    let [u,v]=xy(x,y);pads.push({x:u,y:v})
   }
  }
- points.push([193,288])
+ points.push([513,251],[409,251],[367,288],[193,288])
  pads.push({x:701,y:288},{x:837,y:288})
  for(let [x,y] of [[633,288],[487,288],[560,361],[560,215]])pads.push({x,y,core:true})
  let length=0,segments=points.slice(1).map(([u,v],j)=>{
@@ -65,8 +66,8 @@ function randomDefense(code='',open=false){
   }
  }
  function spawn(){
-  const boss=s.w%10===0&&s.left===1,h=tdHealth(s.w)*(boss?6:1)
-  const kind=boss?9+s.w/10:(s.w-1)%10
+  const boss=!!tdBosses[s.w]&&s.left===1,h=tdHealth(s.w)*(boss?4:1)
+  const kind=boss?tdBosses[s.w]:(s.w-1)%10
   for(let p of s.p)s.z.push({id:++uid,i:p.i,d:0,kind,boss,runner:kind===1,h,max:h,...tdPosition(p.i,0)})
   s.left--;s.t=12
  }
@@ -116,7 +117,7 @@ function randomDefense(code='',open=false){
    if(z.freeze)z.freeze--
    else z.d+=tdRoutes[z.i].length/(575-s.w*3)*(z.wet ? .72 : 1)
    if(z.wet)z.wet--
-   if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-1);s.leak=s.time;return false}
+   if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-(z.boss?5:1));s.leak=s.time;return false}
    Object.assign(z,tdPosition(z.i,z.d));return true
   })
   s.hp=s.lives*25

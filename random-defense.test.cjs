@@ -69,11 +69,27 @@ Math.random=original
  for(let t=0;t<600&&s.lives===20;t++){
   tick()
   let z=s.z[0]
-  if(z&&z.x!==560&&z.y!==288&&s.lives===20){
-   let sector=(z.x>560?0:2)+(z.y>288?1:2)
-   if(sector!==path.at(-1))path.push(sector)
+  if(s.lives===20){
+   for(let [x,y] of [[633,288],[487,288],[560,361],[560,215]])assert.ok(Math.hypot(z.x-x,z.y-y)>33)
+   if(Math.abs(z.x-560)>200&&Math.abs(z.y-288)>100){
+    let sector=(z.x>560?0:2)+(z.y>288?1:2)
+    if(sector!==path.at(-1))path.push(sector)
+   }
   }
  }
  assert.deepEqual(path,[1,2,3,4])
  assert.equal(s.lives,19)
+}
+for(let w=1;w<=30;w++){
+ const {s,add,input,tick}=create()
+ add(1);input(1,{k:'ready'});s.w=w;input(1,{k:'ready'})
+ do tick();while(s.left)
+ const bosses=s.z.filter(z=>z.boss)
+ assert.equal(bosses.length,w%5===0?1:0)
+ if(bosses.length){
+  assert.equal(bosses[0].kind,[10,10,11,11,15,12][w/5-1])
+  s.z=bosses
+  for(let j=0;j<600&&s.phase==='fight';j++)tick()
+  assert.equal(s.lives,15)
+ }
 }
