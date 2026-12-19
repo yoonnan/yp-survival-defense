@@ -96,15 +96,28 @@ for(let w=1;w<=30;w++){
 {
  const {s,add,input}=create('123456')
  add(1);add(2);input(1,{k:'ready'})
- const p=s.p[0]
- for(let i=0;i<4;i++)p.towers[i]={id:100+i,lv:i+2,e:i}
- input(1,{k:'build',slot:4})
- assert.equal(p.g,1100);assert.equal(s.p[1].g,400)
- input(1,{k:'sell',slot:4,uid:p.towers[4].id})
- input(1,{k:'build',slot:4})
- assert.equal(p.g,1050)
- const q=s.p[1]
- for(let [i,lv] of [1,2,3,4,4,4].entries())q.towers[i]={id:200+i,lv,e:1}
- input(2,{k:'merge',slot:4,from:5,source:205,uid:204})
- assert.equal(q.g,1200)
+ const p=s.p[0],q=s.p[1]
+ let gold=400
+ for(let lv of [2,1,3,4,5]){
+  p.towers.fill(null)
+  for(let i=0;i<5;i++)p.towers[i]={id:100+i,lv,e:i}
+  p.towers[5]={id:105,lv,e:0}
+  p.towers[6]={id:106,lv:lv===1?2:1,e:5}
+  Math.random=()=>0
+  input(1,{k:'build',slot:7});gold-=100
+  assert.equal(p.g,gold)
+  for(let run=0;run<2;run++){
+   if(lv===1){
+    Math.random=()=>.99;p.towers[8]=null
+    input(1,{k:'build',slot:8});gold-=100
+   }else{
+    for(let i of [8,9])p.towers[i]={id:100+i,e:5,lv:lv-1}
+    input(1,{k:'merge',slot:8,from:9,source:109,uid:108})
+   }
+   if(!run)gold+=[500,900,1800,3000,4000][lv-1]
+   assert.equal(p.g,gold);assert.equal(q.g,400)
+  }
+ }
+ assert.deepEqual(p.quests,[0,0,0,0,0])
+ Math.random=original
 }

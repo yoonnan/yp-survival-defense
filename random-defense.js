@@ -27,25 +27,31 @@ function tdPosition(i,d){
 function tdRange(t){return 158+t.lv*13}
 function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
 function tdHealth(w){return Math.round(1.3*Math.round(49+18*w+3.9*w*w))}
-const tdCollectionGold=800
-function tdOwnedLevels(p){return new Set(p.towers.filter(Boolean).map(t=>t.lv))}
+const tdRewards=[500,900,1800,3000,4000]
+function tdSets(p){
+ const sets=tdRewards.map(()=>new Set())
+ for(const t of p.towers)if(t)sets[t.lv-1].add(t.e)
+ return sets
+}
 function randomDefense(code='',open=false){
  let uid=0
  const s={td:true,code,open,phase:'wait',w:1,t:0,hp:500,lives:20,p:[],z:[],shots:[],signals:[],left:0,time:0}
  function add(id,name){
   if(s.phase!=='wait'||s.p.length>=4)return
   let i=[0,1,2,3].find(j=>!s.p.some(p=>p.i===j))
-  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,collectionAt:null,ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
+  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,quests:tdRewards.map(()=>null),ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
   s.phase='prep';s.t=s.w===1?600:360
   for(let p of s.p)p.ready=false
  }
  function checkCollection(p){
-  if(p.collectionAt==null&&tdOwnedLevels(p).size===5){
-   p.collectionAt=s.time
-   p.g+=tdCollectionGold
-  }
+  tdSets(p).forEach((set,j)=>{
+   if(p.quests[j]===null&&set.size===6){
+    p.quests[j]=s.time
+    p.g+=tdRewards[j]
+   }
+  })
  }
  function input(id,m){
   let p=s.p.find(o=>o.id===id)
