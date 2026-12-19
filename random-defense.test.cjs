@@ -11,7 +11,7 @@ const original=Math.random
  const p=s.p[0],a=p.towers
  p.g=1600
  for(let slot=0;slot<16;slot++)input(1,{k:'build',slot})
- assert.equal(p.g,0);assert.equal(a.length,50)
+ assert.equal(p.g,0);assert.equal(a.length,54)
  assert.equal(s.p[1].towers[0],null)
  for(let d=1;d<16;d*=2)for(let slot=0;slot<16;slot+=2*d)
    input(1,{k:'merge',slot,uid:a[slot].id,from:slot+d,source:a[slot+d].id})
@@ -37,15 +37,15 @@ input(1,{k:'ready'})
 let limit=40000
 while(!['lost','won'].includes(s.phase)&&--limit){
  if(s.phase==='prep')for(let p of s.p){
- let a=p.towers
+ let a=p.towers,order=[50,51,52,53,...Array.from({length:50},(_,i)=>i)]
  for(let j=0;j<100;j++){
- let i=a.findIndex((t,i)=>t&&t.lv<5&&a.some((b,k)=>b&&k!==i&&b.e===t.e&&t.lv===b.lv))
+ let i=order.find(i=>{let t=a[i];return t&&t.lv<5&&a.some((b,k)=>b&&k!==i&&b.e===t.e&&t.lv===b.lv)})
  if(i>=0){
  let k=a.findIndex((t,k)=>k!==i&&t?.e===a[i].e&&t.lv===a[i].lv)
  input(p.id,{k:'merge',from:k,source:a[k].id,slot:i,uid:a[i].id});continue
  }
  if(p.g<100||!a.includes(null))break
- input(p.id,{k:'build',slot:a.indexOf(null)})
+ input(p.id,{k:'build',slot:order.find(i=>!a[i])})
  }
  input(p.id,{k:'ready'})
  }
@@ -61,9 +61,9 @@ Math.random=original
 {
  const {s,add,input,tick}=create()
  add(1);input(1,{k:'ready'})
- input(1,{k:'build',slot:49});input(1,{k:'build',slot:50})
+ input(1,{k:'build',slot:53});input(1,{k:'build',slot:54})
  assert.equal(s.p[0].g,300)
- input(1,{k:'sell',slot:49,uid:s.p[0].towers[49].id})
+ input(1,{k:'sell',slot:53,uid:s.p[0].towers[53].id})
  input(1,{k:'ready'})
  const path=[]
  for(let t=0;t<600&&s.lives===20;t++){

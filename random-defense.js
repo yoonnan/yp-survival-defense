@@ -11,6 +11,7 @@ const tdRoutes=Array.from({length:4}).map(()=>{
  }
  points.push([193,288])
  pads.push({x:701,y:288},{x:837,y:288})
+ for(let [x,y] of [[633,288],[487,288],[560,361],[560,215]])pads.push({x,y,core:true})
  let length=0,segments=points.slice(1).map(([u,v],j)=>{
   let [x,y]=points[j],d=Math.hypot(u-x,v-y);length+=d
   return {x,y,dx:(u-x)/d,dy:(v-y)/d,d,end:length}
@@ -25,7 +26,7 @@ function tdPosition(i,d){
 }
 function tdRange(t){return 158+t.lv*13}
 function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
-function tdHealth(w){return Math.round(49+18*w+3.9*w*w)}
+function tdHealth(w){return Math.round(1.3*Math.round(49+18*w+3.9*w*w))}
 function randomDefense(code='',open=false){
  let uid=0
  const s={td:true,code,open,phase:'wait',w:1,t:0,hp:500,lives:20,p:[],z:[],shots:[],signals:[],left:0,time:0}
