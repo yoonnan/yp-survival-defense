@@ -1,28 +1,29 @@
 // Fixed 20 Hz simulation shared by the browser and Node.
 const tdColors=['#6acbff','#ff794c','#7effbf','#ffe15d','#b2ee56','#cfa9ff']
-const tdCenters=[[788,288],[172,288],[480,124],[480,452]]
-const tdRoutes=tdCenters.map(([x,y],i)=>{
- const a=i===0?0:i===1?4:i===2?6:2
- const ring=[[128,0],[128,94],[0,94],[-128,94],[-128,0],[-128,-94],[0,-94],[128,-94]]
- let points=[[ [960,288],[0,288],[480,0],[480,576] ][i]]
- for(let j=0;j<=8;j++){
-  let [u,v]=ring[(a+j)%8];points.push([x+u,y+v])
+const tdRoutes=Array.from({length:4}).map(()=>{
+ const points=[[560,576],[560,288]],pads=[]
+ for(const [sx,sy] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
+  const xy=(x,y)=>[560+sx*x,288+sy*y]
+  points.push(xy(47,37),xy(337,37),xy(337,253),xy(47,253),xy(47,37),[560,288])
+  for(let y of [84,145,206])for(let x of [93,159,225,291]){
+   let [u,v]=xy(x,y);pads.push({x:u,y:v})
+  }
  }
- points.push([480,288])
+ points.push([193,288])
+ pads.push({x:701,y:288},{x:837,y:288})
  let length=0,segments=points.slice(1).map(([u,v],j)=>{
   let [x,y]=points[j],d=Math.hypot(u-x,v-y);length+=d
   return {x,y,dx:(u-x)/d,dy:(v-y)/d,d,end:length}
  })
- const pads=Array.from({length:16},(_,j)=>({x:x+[-82,-32,32,82][j%4],y:y+[-61,-24,24,61][j>>2]}))
  return {length,points,segments,pads}
 })
 function tdPosition(i,d){
  const route=tdRoutes[i],q=route.segments.find(o=>o.end>=d)
- if(!q)return {x:480,y:288}
+ if(!q)return {x:193,y:288}
  const k=d+q.d-q.end
  return {x:q.x+q.dx*k,y:q.y+q.dy*k}
 }
-function tdRange(t){return 112+t.lv*10}
+function tdRange(t){return 158+t.lv*13}
 function tdPower(t){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1))}
 function tdHealth(w){return Math.round(49+18*w+3.9*w*w)}
 function randomDefense(code='',open=false){
@@ -31,7 +32,7 @@ function randomDefense(code='',open=false){
  function add(id,name){
   if(s.phase!=='wait'||s.p.length>=4)return
   let i=[0,1,2,3].find(j=>!s.p.some(p=>p.i===j))
-  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,ready:false,towers:Array(16).fill(null),u:{},kills:0})
+  s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
   s.phase='prep';s.t=s.w===1?600:360
@@ -46,7 +47,7 @@ function randomDefense(code='',open=false){
   }
   if(!['prep','fight'].includes(s.phase))return
   if(m.k==='ready'&&s.phase==='prep'){p.ready=!p.ready;return}
-  if(!Number.isInteger(m.slot)||m.slot<0||m.slot>=16)return
+  if(!Number.isInteger(m.slot)||m.slot<0||m.slot>=p.towers.length)return
   let t=p.towers[m.slot]
   if(m.k==='build'&&!t&&p.g>=100){
    p.g-=100;p.towers[m.slot]={id:++uid,e:Math.floor(Math.random()*6),lv:1,a:0,cd:0}
@@ -112,7 +113,7 @@ function randomDefense(code='',open=false){
    if(z.h<=0){p.kills++;p.g+=z.boss?60:5;return false}
    if(z.immune)z.immune--
    if(z.freeze)z.freeze--
-   else z.d+=tdRoutes[z.i].length/(320-s.w*2)*(z.wet ? .72 : 1)
+   else z.d+=tdRoutes[z.i].length/(575-s.w*3)*(z.wet ? .72 : 1)
    if(z.wet)z.wet--
    if(z.d>=tdRoutes[z.i].length){s.lives=Math.max(0,s.lives-1);s.leak=s.time;return false}
    Object.assign(z,tdPosition(z.i,z.d));return true

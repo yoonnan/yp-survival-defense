@@ -11,7 +11,7 @@ const original=Math.random
  const p=s.p[0],a=p.towers
  p.g=1600
  for(let slot=0;slot<16;slot++)input(1,{k:'build',slot})
- assert.equal(p.g,0)
+ assert.equal(p.g,0);assert.equal(a.length,50)
  assert.equal(s.p[1].towers[0],null)
  for(let d=1;d<16;d*=2)for(let slot=0;slot<16;slot+=2*d)
    input(1,{k:'merge',slot,uid:a[slot].id,from:slot+d,source:a[slot+d].id})
@@ -21,9 +21,9 @@ const original=Math.random
 {
  const {s,add,input,tick}=create()
  add(1);input(1,{k:'ready'});input(1,{k:'ready'})
- for(let i=0;i<500;i++)tick()
+ for(let i=0;i<750;i++)tick()
  assert.equal(s.lives,11)
- for(let i=0;i<2000;i++)tick()
+ for(let i=0;i<3500;i++)tick()
  assert.equal(s.phase,'lost')
 }
 let make=create
@@ -34,7 +34,7 @@ let seed=trial+1;Math.random=()=>((seed=seed*16807%2147483647)/2147483647)
 let {s,input,add,tick}=make()
 for(let i=1;i<=n;i++)add(i,'n')
 input(1,{k:'ready'})
-let limit=25000
+let limit=40000
 while(!['lost','won'].includes(s.phase)&&--limit){
  if(s.phase==='prep')for(let p of s.p){
  let a=p.towers
@@ -58,3 +58,22 @@ assert.ok(results.some(x=>x.startsWith("30-")&&x!=="30-0"))
 console.log(n,results.join(' '))
 }
 Math.random=original
+{
+ const {s,add,input,tick}=create()
+ add(1);input(1,{k:'ready'})
+ input(1,{k:'build',slot:49});input(1,{k:'build',slot:50})
+ assert.equal(s.p[0].g,300)
+ input(1,{k:'sell',slot:49,uid:s.p[0].towers[49].id})
+ input(1,{k:'ready'})
+ const path=[]
+ for(let t=0;t<600&&s.lives===20;t++){
+  tick()
+  let z=s.z[0]
+  if(z&&z.x!==560&&z.y!==288&&s.lives===20){
+   let sector=(z.x>560?0:2)+(z.y>288?1:2)
+   if(sector!==path.at(-1))path.push(sector)
+  }
+ }
+ assert.deepEqual(path,[1,2,3,4])
+ assert.equal(s.lives,19)
+}
