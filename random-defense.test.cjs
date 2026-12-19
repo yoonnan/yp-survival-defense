@@ -22,7 +22,7 @@ const original=Math.random
  const {s,add,input,tick}=create()
  add(1);input(1,{k:'ready'});input(1,{k:'ready'})
  for(let i=0;i<750;i++)tick()
- assert.equal(s.lives,11)
+ assert.equal(s.lives,2)
  for(let i=0;i<3500;i++)tick()
  assert.equal(s.phase,'lost')
 }
@@ -90,6 +90,11 @@ for(let w=1;w<=30;w++){
  const bosses=s.z.filter(z=>z.boss)
  assert.equal(bosses.length,w%5===0?1:0)
  if(w%5===0)assert.equal(s.z.length,1)
+ else {
+  assert.equal(s.z.length,2*(9+Math.floor(w/3)))
+  const old=Math.round(1.3*(.88+.021*w)*Math.round(49+18*w+3.9*w*w))
+  assert.ok(s.z.every(z=>z.h===Math.round(old*.6)))
+ }
  if(bosses.length){
   assert.equal(bosses[0].kind,[10,10,11,11,15,12][w/5-1])
   s.z=bosses
