@@ -223,8 +223,8 @@ main:has(#tdBoost:not([hidden])){width:min(98vw,115vh,1180px)}
 <button onclick="join('random')">Quick Match</button>
 <button onclick="join('create')">Create Private Room</button>
 <div><input id="code" placeholder="6-digit code" maxlength="6"><button onclick="join('join')">Join</button></div>
-<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V77</span></aside></article></section>
-<div id="tdPlay" hidden><div id="tdLine"><span id="tdInfo"></span><div id="tdSpeed" hidden><button value="1" aria-pressed="true" onclick="tdRate(1)">1×</button><button value="2" onclick="tdRate(2)">2×</button><button value="3" onclick="tdRate(3)">3×</button></div><button id="tdSell" hidden onclick="tdSell()"></button><button id="tdReady" class="go" onclick="if(['won','lost'].includes(s.phase))location.reload();else send({k:'ready'})"></button></div><div id="tdSkill" hidden aria-live="polite"><b id="tdSkillName"></b><span id="tdSkillState"></span><span id="tdSkillDesc"></span></div><div class="tdElements"></div></div>
+<p id="msg" style="font-size:12px;margin:6px 0 0"></p></section></div></div><span id="lobbyVersion">V78</span></aside></article></section>
+<div id="tdPlay" hidden><div id="tdLine"><span id="tdInfo"></span><div id="tdSpeed" hidden><button value="1.5" aria-pressed="true" onclick="tdRate(1.5)">1.5×</button><button value="2" onclick="tdRate(2)">2×</button><button value="3" onclick="tdRate(3)">3×</button></div><button id="tdSell" hidden onclick="tdSell()"></button><button id="tdReady" class="go" onclick="if(['won','lost'].includes(s.phase))location.reload();else send({k:'ready'})"></button></div><div id="tdSkill" hidden aria-live="polite"><b id="tdSkillName"></b><span id="tdSkillState"></span><span id="tdSkillDesc"></span></div><div class="tdElements"></div></div>
 <div id="botInfo"  hidden style="color:#a5ecd7;justify-content:space-around;font-size:12px;flex-wrap:wrap;padding-top:5px"></div><nav id="rack" hidden></nav><div id="shop" hidden><button onclick="pick('wood')">Fence · 100G</button><button onclick="pick('spike')">Spiked Fence · 200G</button><button onclick="pick('tower')">Turret I · 2,000G</button><button onclick="pick('tower2')">Turret II · 3,600G</button><button hidden class="elite" id="wall3" onclick="pick('wall3')"></button><button hidden class="elite" id="tower3" onclick="pick('tower3')"></button><button id="sellBtn" onclick="pick('sell')"></button></div><footer hidden><span id="stat"></span><button id="repair" onclick="send({k:'fix'})">Repair Base 100G</button><button id="ammo" onclick="refill(false)"></button><button id="ok" class="go" onclick="send({k:'ready'})">Ready</button></footer>
 <span id="tip">WASD Move　·　Mouse Aim & Attack　·　R Reload</span><div id="controls" hidden></div></main><dialog id="gate"><form id="gateForm"><h2 id="gateTitle"></h2><input type="password" inputmode="numeric" autocomplete="off" id="pin" maxlength="12" aria-labelledby="gateTitle" required><p id="gateError" role="alert"></p><button type="button" onclick="$('#gate').close()" id="gateBack"></button><button type="submit" class="go" id="gateGo"></button></form></dialog><dialog id="buy"><small>ARMORY</small><section id="item"></section><h2 id="question"></h2><p id="balance"></p><button onclick="dismiss()">Cancel</button><button class="go" id="confirmBuy" onclick="purchase()">Buy</button></dialog><script>
 const W=1536,H=960
@@ -1269,6 +1269,7 @@ function tdPosition(i,d){
  return {x:q.x+q.dx*k,y:q.y+q.dy*k}
 }
 function tdRange(t){return 158+t.lv*13}
+const tdBaseSpeed=1.5
 const tdCosts=[80,120,180,260,360]
 function tdPower(t,p){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1)*(1+.25*(p?.boost[t.e]||0)))}
 function tdHealth(w){const base=Math.round(1.3*(.88+.021*w)*Math.round(49+18*w+3.9*w*w));return tdBosses[w]?base:Math.round(base*.6)}
@@ -1287,7 +1288,7 @@ function randomDefense(code='',open=false){
   s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,boost:tdColors.map(()=>0),quests:tdRewards.map(()=>null),ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
-  s.phase='prep';s.t=s.w===1?600:360
+  s.phase='prep';s.t=s.w===1?600:450
   for(let p of s.p)p.ready=false
  }
  function checkCollection(p){
@@ -1397,11 +1398,17 @@ function randomDefense(code='',open=false){
    s.w++;prep()
   }
  }
- return {s,add,input,tick}
+ // The browser and server each call this once per 50 ms frame.
+ let carry=0
+ function advance(speed=tdBaseSpeed){
+  carry+=speed
+  while(carry>=1){tick();carry--}
+ }
+ return {s,add,input,tick,advance}
 }
 if(typeof module!=='undefined')module.exports=randomDefense
 
-let tdMenu=false,tdTestMode=false,tdSelected=null,tdHover=-1,tdSpeed=1,tdSeen=0,tdEvent=0,tdClock=0,tdTrack
+let tdMenu=false,tdTestMode=false,tdSelected=null,tdHover=-1,tdSpeed=tdBaseSpeed,tdSeen=0,tdEvent=0,tdClock=0,tdTrack
 const tdLaneColor=['#7fffe1','#ffd075','#9ccaff','#eda6ff']
 function tdDir(i){return tr(['EAST','WEST','NORTH','SOUTH'][i],['동','서','북','남'][i])}
 let tdCallWave=0,tdCallUntil=0,tdLineText=''
@@ -1445,10 +1452,10 @@ function tdText(){
   el.innerHTML=tdColors.map((col,i)=>'<span style="color:'+col+'">'+tdHeroName(i)+'<small>'+tdName(i)+' · Lv.3 '+tr(['Expose','Blast','Twin shot','Lightning','Poison','Slow'][i],['약화','폭발','추가 사격','낙뢰','중독','감속'][i])+'</small></span>').join('')
  }
  $('#tdTitle').textContent=tr('Random Tower Defense','랜덤 타워 디펜스')
- $('#tdRules').innerHTML=tr('30 waves · 1 lane per player · 20 shared lives<br>Click a + pad to summon for 100G. Select two matching towers to merge.<br>Boss only every 5 waves · Normal −1 life / Boss −5 lives · UFO breach ends the game<br>Earn 2G per regular kill. Keep all six elements at one level for bonus gold before merging.','30라운드 · 1인 1라인 · 공동 라이프 20<br>빈 + 칸을 누르면 100G로 랜덤 소환! 같은 속성·레벨 2개를 눌러 합성하세요.<br>5라운드마다 보스만 출현 · 센터 도착 시 일반 −1 / 보스 −5 · UFO 통과 시 즉시 패배<br>일반 처치 2G · 합성 전 같은 레벨의 6속성을 모아 레벨별 보너스를 받으세요!')
+ $('#tdRules').innerHTML=tr('1.5× · 30 waves · 1 lane per player · 20 shared lives<br>Click a + pad to summon for 100G. Select two matching towers to merge.<br>Boss only every 5 waves · Normal −1 life / Boss −5 lives · UFO breach ends the game<br>Earn 2G per regular kill. Keep all six elements at one level for bonus gold before merging.','기본 1.5배속 · 30라운드 · 1인 1라인 · 공동 라이프 20<br>빈 + 칸을 누르면 100G로 랜덤 소환! 같은 속성·레벨 2개를 눌러 합성하세요.<br>5라운드마다 보스만 출현 · 센터 도착 시 일반 −1 / 보스 −5 · UFO 통과 시 즉시 패배<br>일반 처치 2G · 합성 전 같은 레벨의 6속성을 모아 레벨별 보너스를 받으세요!')
  $('#tdNick').placeholder=tr('Nickname','닉네임')
  $('#tdSolo').textContent=tr('Normal · Solo','일반 모드 · 혼자 플레이')
- $('#tdTest').textContent=tr('Test · 1–3×','테스트 모드 · 1~3배')
+ $('#tdTest').textContent=tr('Test · 1.5–3×','테스트 모드 · 1.5~3배')
  $('#tdRandom').textContent=tr('Quick match','랜덤 매칭')
  $('#tdCreate').textContent=tr('Create room','초대방 생성')
  $('#tdCode').placeholder=tr('6-digit room code','초대코드 6자리')
@@ -1549,30 +1556,31 @@ function tdSell(){
   send({k:'sell',uid:t.id,slot:tdSelected});tdSelected=null
  }
 }
+function tdSec(ticks){return +(ticks/(20*tdSpeed)).toFixed(2)}
 function tdSkillPanel(t,p){
  const box=$('#tdSkill')
  box.hidden=!t
  if(!t)return
  const e=t.e,active=t.lv>=3,lv=active?t.lv:3,atk=tdPower({lv,e},p)
- const key=[ko,e,t.lv,atk].join('/')
+ const key=[ko,e,t.lv,atk,tdSpeed].join('/')
  if(box.dataset.key===key)return
  box.dataset.key=key
  const dmg=m=>Math.round(atk*m),dot=Math.ceil(atk*.16)
  const name=tr(['Expose','Blast','Twin shot','Lightning','Poison','Slow'][e],['약화','폭발','추가 사격','낙뢰','중독','감속'][e])
  const desc=tr([
-  'Direct hits deal 25% more damage to the marked target for 2s.',
+  'Direct hits deal 25% more damage to the marked target for '+tdSec(40)+'s.',
   'Other enemies within 66 units take 55% ATK ('+dmg(.55)+').',
   'Second target takes 80% ATK ('+dmg(.8)+'). Alone, the first takes another 35% ('+dmg(.35)+').',
   '25% chance per shot to strike a random survivor in this lane for 300% ATK ('+dmg(3)+').',
-  dot+' damage every 0.25s for 1.5s ('+dot*6+' total). Hits refresh duration.',
-  'Slows movement for 1.6s by 40% against regular enemies and 14% against bosses.'
+  dot+' damage every '+tdSec(5)+'s for '+tdSec(30)+'s ('+dot*6+' total). Hits refresh duration.',
+  'Slows movement for '+tdSec(32)+'s by 40% against regular enemies and 14% against bosses.'
  ][e],[
-  '적중 후 2초간 대상이 받는 직접 타격 피해 +25%',
+  '적중 후 '+tdSec(40)+'초간 대상이 받는 직접 타격 피해 +25%',
   '대상 주변 반경 66 이내의 다른 적에게 공격력 55% 피해 ('+dmg(.55)+')',
   '다른 적에게 80% 피해 ('+dmg(.8)+') · 사거리 내 적이 하나면 35% 추가 피해 ('+dmg(.35)+')',
   '공격마다 25% 확률로 내 라인의 무작위 생존 적에게 공격력 300% 피해 ('+dmg(3)+')',
-  '1.5초간 0.25초마다 '+dot+' 피해 (총 '+dot*6+') · 재적중 시 지속시간 갱신',
-  '1.6초간 이동속도 감소 · 일반 몬스터 40% / 보스 14%'
+  tdSec(30)+'초간 '+tdSec(5)+'초마다 '+dot+' 피해 (총 '+dot*6+') · 재적중 시 지속시간 갱신',
+  tdSec(32)+'초간 이동속도 감소 · 일반 몬스터 40% / 보스 14%'
  ][e])
  box.style.setProperty('--element',tdColors[e])
  $('#tdSkillName').textContent=tdName(e)+' · '+name
@@ -1586,7 +1594,7 @@ function tdUpdate(){
  const wait=s.phase==='wait',end=s.phase==='lost'||s.phase==='won',host=p===s.p[0]
  $('#tdPlay').hidden=false;$('#tdSpeed').hidden=!tdTestMode
  $('#wallet').hidden=false;$('#wallet').textContent=p.g+' G'
- $('#hud').textContent=(s.code?'#'+s.code+'  ·  ':'')+tdDir(p.i)+tr(' lane','쪽 라인')+'  ·  '+s.p.length+'/4  ·  '+tr('Kills ','처치 ')+p.kills
+ $('#hud').textContent=(s.code?'#'+s.code+'  ·  ':'')+tdDir(p.i)+tr(' lane','쪽 라인')+'  ·  '+s.p.length+'/4  ·  '+tdSpeed+'×  ·  '+tr('Kills ','처치 ')+p.kills
  let btn=$('#tdReady')
  btn.hidden=s.phase==='fight'
  btn.disabled=wait&&(!host||s.p.length<2||s.p.some(o=>o.away))
@@ -1595,13 +1603,13 @@ function tdUpdate(){
  tdSkillPanel(!end&&tdView()===p?t:null,p)
  $('#tdSell').hidden=!t||end
  if(t)$('#tdSell').textContent=tr('Sell ','판매 ')+50*2**(t.lv-1)+'G'
- $('#tdInfo').textContent=tdView()!==p?tr('Spectating · Home to return','관전 중 · Home 키로 내 구역 복귀'):wait?tr('Invite friends with the code above. The host starts with 2–4 players.','위 초대코드를 공유하세요. 2~4명이 모이면 방장이 시작할 수 있어요.'):end?tr('Run complete','게임 종료'):t?tdHeroName(t.e)+' Lv.'+t.lv+' (+'+p.boost[t.e]+')'+' · '+tr('ATK ','공격 ')+tdPower(t,p)+' · '+tr('Range ','사거리 ')+tdRange(t)+' · '+([10,14,5,12,11,12][t.e]/20)+tr('s/shot','초 간격')+'  /  '+(t.lv===5?'MAX':num?tr('Select a glowing match to merge','빛나는 타워를 눌러 합성'):tr('No match · click again to cancel','합성 대상 없음 · 다시 눌러 취소')):tr('Click + to summon (100G) · Click two of the same element and level to merge','+ 칸 클릭으로 소환 (100G) · 같은 속성·레벨 두 개를 클릭해 합성')
+ $('#tdInfo').textContent=tdView()!==p?tr('Spectating · Home to return','관전 중 · Home 키로 내 구역 복귀'):wait?tr('Invite friends with the code above. The host starts with 2–4 players.','위 초대코드를 공유하세요. 2~4명이 모이면 방장이 시작할 수 있어요.'):end?tr('Run complete','게임 종료'):t?tdHeroName(t.e)+' Lv.'+t.lv+' (+'+p.boost[t.e]+')'+' · '+tr('ATK ','공격 ')+tdPower(t,p)+' · '+tr('Range ','사거리 ')+tdRange(t)+' · '+tdSec([10,14,5,12,11,12][t.e])+tr('s/shot','초 간격')+'  /  '+(t.lv===5?'MAX':num?tr('Select a glowing match to merge','빛나는 타워를 눌러 합성'):tr('No match · click again to cancel','합성 대상 없음 · 다시 눌러 취소')):tr('Click + to summon (100G) · Click two of the same element and level to merge','+ 칸 클릭으로 소환 (100G) · 같은 속성·레벨 두 개를 클릭해 합성')
  const rank=p.boost.reduce((a,b)=>a+b,0),quests=p.quests.filter(t=>t!=null).length
  if(tdLastQuest!==null&&quests>tdLastQuest)tdCue(false)
  if(tdLastRank!==null&&rank>tdLastRank)tdCue(true)
  else if(tdSeen>p.g)coinSound()
  tdLastRank=rank;tdLastQuest=quests;tdSeen=p.g
- if(s.time!==tdClock&&s.shots.some(o=>o.i===p.i&&o.t===4)&&s.time-tdEvent>4){turretSound(1);tdEvent=s.time}
+ if(s.time!==tdClock&&s.shots.some(o=>o.i===p.i&&o.t>4-(s.time-tdClock))&&s.time-tdEvent>4*tdSpeed){turretSound(1);tdEvent=s.time}
  tdClock=s.time
  syncScore()
 }
@@ -1735,7 +1743,7 @@ function tdDraw(){
  rect(0,0,162,576,'#0a192bf5')
  rect(0,0,162,4,col)
  tdLabel(81,36,'WAVE '+String(s.w).padStart(2,'0')+' / 30','#ffe6a7',19)
- tdLabel(81,65,s.phase==='wait'?tr('WAITING','입장 대기'):s.phase==='prep'?tr('PREP  ','정비 중  ')+Math.ceil(s.t/20)+'s':s.phase==='fight'?tr('DEFENSE','방어 중'):tr('END','종료'),col,17)
+ tdLabel(81,65,s.phase==='wait'?tr('WAITING','입장 대기'):s.phase==='prep'?tr('PREP  ','정비 중  ')+Math.ceil(s.t/(20*tdSpeed))+'s':s.phase==='fight'?tr('DEFENSE','방어 중'):tr('END','종료'),col,17)
  tdLabel(81,89,s.w===30?tr('UFO · NO LEAKS','UFO 통과 시 패배'):tdBosses[s.w]?tr('BOSS ONLY','보스 단독')+' · ♥ −5':'HP '+tdHealth(s.w),tdBosses[s.w]?'#ffad77':'#bdcfe0',14)
  rect(10,108,142,60,'#1b2d43')
  tdLabel(81,126,tr('YP CENTER','YP 센터 체력'),'#ffe4dc',15)
@@ -2085,7 +2093,7 @@ syncScore()
 }
 const TEMP_AI_SPEED=true
 function speedEnabled(){return testing||(TEMP_AI_SPEED&&s.aiMode)}
-function localClock(){return speedEnabled()||(!token&&rate===2)}
+function localClock(){return !s.td&&(speedEnabled()||(!token&&rate===2))}
 let testing=false,rate=1,carry=0,lastTime=0
 function advanceTest(now){
 if(paused||!localClock()||now<=lastTime)return
@@ -3532,7 +3540,7 @@ return {...p,x:v.x,y:v.y}
 try{draw(fraction)}finally{s.p=original}
 }
 function frame(){if(paused||offline)return;
-if(s.td){if(!token)for(let j=0;j<tdSpeed;j++)g.tick();tdUpdate();return}
+if(s.td){if(!token)g.advance(tdSpeed);tdUpdate();return}
 let p=s.p.find(p=>p.id===id)
 if(p){
 let prep=s.phase==='prep',wait=s.phase==='wait',end=['won','lost'].includes(s.phase)

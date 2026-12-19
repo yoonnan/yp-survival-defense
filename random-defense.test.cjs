@@ -163,3 +163,21 @@ for(let n=1;n<=4;n++)for(let hp of [1,6,20])for(let leak of [true,false]){
  assert.equal(s.phase,leak?'lost':'won')
  assert.equal(s.lives,leak?0:hp)
 }
+for(const speed of [1.5,2,3]){
+ const run=create()
+ run.add(1);run.input(1,{k:'ready'})
+ for(let f=0;f<20;f++)run.advance(speed)
+ assert.equal(run.s.time,20*speed)
+ assert.equal(run.s.t,600-20*speed)
+}
+{
+ const r=create()
+ r.add(1);r.input(1,{k:'ready'})
+ for(let i=0;i<399;i++)r.advance()
+ assert.equal(r.s.phase,'prep')
+ r.advance();assert.equal(r.s.phase,'fight')
+ r.s.z=[];r.s.left=0;r.tick()
+ assert.equal(r.s.t,450)
+ for(let i=0;i<300;i++)r.advance()
+ assert.equal(r.s.phase,'fight')
+}

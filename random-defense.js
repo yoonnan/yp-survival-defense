@@ -25,6 +25,7 @@ function tdPosition(i,d){
  return {x:q.x+q.dx*k,y:q.y+q.dy*k}
 }
 function tdRange(t){return 158+t.lv*13}
+const tdBaseSpeed=1.5
 const tdCosts=[80,120,180,260,360]
 function tdPower(t,p){return Math.round([19,21,10,17,18,14][t.e]*2.36**(t.lv-1)*(1+.25*(p?.boost[t.e]||0)))}
 function tdHealth(w){const base=Math.round(1.3*(.88+.021*w)*Math.round(49+18*w+3.9*w*w));return tdBosses[w]?base:Math.round(base*.6)}
@@ -43,7 +44,7 @@ function randomDefense(code='',open=false){
   s.p.push({id,name:Array.from(String(name||'YP').trim()).slice(0,10).join('')||'YP',i,g:400,boost:tdColors.map(()=>0),quests:tdRewards.map(()=>null),ready:false,towers:Array(tdRoutes[i].pads.length).fill(null),u:{},kills:0})
  }
  function prep(){
-  s.phase='prep';s.t=s.w===1?600:360
+  s.phase='prep';s.t=s.w===1?600:450
   for(let p of s.p)p.ready=false
  }
  function checkCollection(p){
@@ -153,6 +154,12 @@ function randomDefense(code='',open=false){
    s.w++;prep()
   }
  }
- return {s,add,input,tick}
+ // The browser and server each call this once per 50 ms frame.
+ let carry=0
+ function advance(speed=tdBaseSpeed){
+  carry+=speed
+  while(carry>=1){tick();carry--}
+ }
+ return {s,add,input,tick,advance}
 }
 if(typeof module!=='undefined')module.exports=randomDefense
